@@ -1,0 +1,142 @@
+"""Tests for the Claude extractor. No real API call: the client is faked."""
+
+import base64
+import json
+from types import SimpleNamespace
+
+import pytest
+from pydantic import ValidationError
+
+from invoice_extractor.domain.models import DocumentType, ExtractedDocument
+from invoice_extractor.extraction.base import ExtractionError
+from invoice_extractor.extraction.claude import (
+    OUTPUT_SCHEMA,
+    ClaudeExtractor,
+    _document_block,
+    _parse_response,
+)
+
+# --- Fakes -------------------------------------------------------------------
+
+
+def fake_response(text: str | None, stop_reason: str = "end_turn") -> SimpleNamespace:
+    """An object shaped like the API response: .stop_reason and .content."""
+    content = [SimpleNamespace(type="thinking", thinking="")]  # ignored block
+    if text is not None:
+        content.append(SimpleNamespace(type="text", text=text))
+    return SimpleNamespace(stop_reason=stop_reason, content=content)
+
+
+class FakeMessages:
+    """Imitates client.beta.messages: records each call, returns a fixed response."""
+
+    def __init__(self, response: SimpleNamespace) -> None:
+        self.response = response
+        self.calls: list[dict] = []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        return self.response
+
+
+def fake_client(response: SimpleNamespace) -> SimpleNamespace:
+    """An object shaped like anthropic.Anthropic: client.beta.messages.create(...)."""
+    return SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages(response)))
+
+
+# --- _document_block ---------------------------------------------------------
+# tmp_path is a pytest fixture: a new empty folder for each test.
+
+
+def test_pdf_becomes_a_document_block(tmp_path):
+    path = tmp_path / "invoice.pdf"
+    path.write_bytes(b"%PDF-fake")
+
+    block = _document_block(path)
+
+    assert block["type"] == "document"
+    assert block["source"]["media_type"] == "application/pdf"
+    # The data must decode back to the exact file bytes.
+    assert base64.standard_b64decode(block["source"]["data"]) == b"%PDF-fake"
+
+
+@pytest.mark.parametrize(
+    ("filename", "media_type"),
+    [
+        ("scan.png", "image/png"),
+        ("scan.jpg", "image/jpeg"),
+        ("scan.jpeg", "image/jpeg"),
+        ("scan.webp", "image/webp"),
+        ("SCAN.PNG", "image/png"),  # extension case does not matter
+    ],
+)
+def test_image_becomes_an_image_block(tmp_path, filename, media_type):
+    path = tmp_path / filename
+    path.write_bytes(b"fake image")
+
+    block = _document_block(path)
+
+    assert block["type"] == "image"
+    assert block["source"]["media_type"] == media_type
+
+
+@pytest.mark.parametrize("filename", ["notes.docx", "data.csv", "no_extension"])
+def test_unsupported_file_is_rejected(tmp_path, filename):
+    path = tmp_path / filename
+    path.write_bytes(b"x")
+
+    with pytest.raises(ExtractionError):
+        _document_block(path)
+
+
+# --- _parse_response ---------------------------------------------------------
+
+
+def test_valid_json_becomes_a_document(valid_payload):
+    doc = _parse_response(fake_response(json.dumps(valid_payload)))
+
+    assert isinstance(doc, ExtractedDocument)
+    assert doc.document_type == DocumentType.TAX_INVOICE
+
+
+@pytest.mark.parametrize(
+    ("response", "reason"),
+    [
+        (fake_response(None, stop_reason="refusal"), "refusal"),
+        (fake_response('{"document_type": "rec', stop_reason="max_tokens"), "cut"),
+        (fake_response(None), "no text block"),
+    ],
+)
+def test_unusable_response_raises(response, reason):
+    with pytest.raises(ExtractionError):
+        _parse_response(response)
+
+
+def test_schema_mismatch_keeps_the_pydantic_error(valid_payload):
+    del valid_payload["total"]
+
+    with pytest.raises(ExtractionError) as exc_info:
+        _parse_response(fake_response(json.dumps(valid_payload)))
+
+    # `raise ... from exc` stores the original error in __cause__.
+    assert isinstance(exc_info.value.__cause__, ValidationError)
+
+
+# --- ClaudeExtractor.extract (end to end, fake client) -----------------------
+
+
+def test_extract_sends_the_document_and_returns_the_result(tmp_path, valid_payload):
+    path = tmp_path / "invoice.pdf"
+    path.write_bytes(b"%PDF-fake")
+    client = fake_client(fake_response(json.dumps(valid_payload)))
+    extractor = ClaudeExtractor(client=client, model="test-model")
+
+    doc = extractor.extract(path)
+
+    assert doc.document_number == "2026-0042"
+    # What was sent to the API:
+    [call] = client.beta.messages.calls  # exactly one call
+    assert call["model"] == "test-model"
+    assert call["output_config"]["format"]["schema"] == OUTPUT_SCHEMA
+    first_block = call["messages"][0]["content"][0]
+    assert first_block["type"] == "document"
