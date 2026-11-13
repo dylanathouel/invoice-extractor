@@ -1,0 +1,21 @@
+"""The extraction contract shared by every LLM provider (ADR 0005)."""
+
+from pathlib import Path
+from typing import Protocol
+
+from invoice_extractor.domain.models import ExtractedDocument
+
+
+class ExtractionError(Exception):
+    """The LLM output could not be turned into an ExtractedDocument.
+
+    This is a SYSTEM failure (ADR 0001, level 1): the caller may retry.
+    A document with business problems is NOT an ExtractionError: it is a
+    valid ExtractedDocument whose issues come from validate_business.
+    """
+
+
+class Extractor(Protocol):
+    """Anything that can turn a document file into an ExtractedDocument."""
+
+    def extract(self, path: Path) -> ExtractedDocument: ...
