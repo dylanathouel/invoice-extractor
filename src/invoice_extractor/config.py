@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     # Local Postgres from docker-compose.yml (port 5434). psycopg 3 driver.
     database_url: str = "postgresql+psycopg://invoice:invoice@localhost:5434/invoice"
 
+    # Local RabbitMQ from docker-compose.yml. "%2F" is the default virtual
+    # host "/", URL-encoded.
+    rabbitmq_url: str = "amqp://invoice:invoice@localhost:5672/%2F"
+
     # Where uploaded files are stored on disk (gitignored). S3 in phase 7.
     storage_dir: Path = Path("storage")
     max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB

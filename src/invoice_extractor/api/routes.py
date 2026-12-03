@@ -6,32 +6,36 @@ not freeze the event loop for every other request.
 """
 
 import hashlib
+import logging
 import uuid
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import (
     APIRouter,
-    BackgroundTasks,
     HTTPException,
     Query,
     Response,
     UploadFile,
     status,
 )
+from sqlalchemy.exc import IntegrityError
 
 from invoice_extractor.api.dependencies import (
-    ExtractorDep,
+    QueueDep,
     SessionDep,
-    SessionFactoryDep,
     SettingsDep,
     StorageDep,
     TenantDep,
 )
 from invoice_extractor.api.schemas import DocumentList, DocumentOut
 from invoice_extractor.db import repository
+from invoice_extractor.db.models import Document
+from invoice_extractor.domain.models import DocumentStatus
 from invoice_extractor.extraction.base import MEDIA_TYPES
-from invoice_extractor.processing import process_document
+from invoice_extractor.messaging.publisher import QueueUnavailableError
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -42,16 +46,23 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.post("/documents", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/documents",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={
+        200: {"description": "Same file already uploaded: the existing document"},
+        503: {
+            "description": "Queue unavailable: the document is failed, upload it again"
+        },
+    },
+)
 def upload_document(
     file: UploadFile,
     response: Response,
-    background_tasks: BackgroundTasks,
     tenant: TenantDep,
     session: SessionDep,
-    session_factory: SessionFactoryDep,
     storage: StorageDep,
-    extractor: ExtractorDep,
+    queue: QueueDep,
     settings: SettingsDep,
 ) -> DocumentOut:
     """Upload a document. Returns at once (202); poll GET /documents/{id}."""
@@ -75,6 +86,13 @@ def upload_document(
     if not data:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Empty file")
 
+    # Idempotent upload (ADR 0011): the same file twice is one document and
+    # one LLM bill. A client that retries after a timeout is safe.
+    sha256 = hashlib.sha256(data).hexdigest()
+    existing = repository.find_active_duplicate(session, tenant.id, sha256)
+    if existing is not None:
+        return _existing_document(response, existing)
+
     document_id = uuid.uuid4()
     # The client's filename is stored for display only. It is never part of
     # the storage path (it could contain "../").
@@ -83,26 +101,51 @@ def upload_document(
     # File first, then the database row. If the commit fails we keep an
     # orphan file (harmless); the other order could leave a row with no file.
     storage.save(storage_key, data)
-    document = repository.add_document(
-        session,
-        document_id=document_id,
-        tenant_id=tenant.id,
-        filename=(file.filename or "")[:255],
-        content_type=MEDIA_TYPES[suffix],
-        size_bytes=len(data),
-        sha256=hashlib.sha256(data).hexdigest(),
-        storage_key=storage_key,
-    )
-    session.commit()
+    try:
+        document = repository.add_document(
+            session,
+            document_id=document_id,
+            tenant_id=tenant.id,
+            filename=(file.filename or "")[:255],
+            content_type=MEDIA_TYPES[suffix],
+            size_bytes=len(data),
+            sha256=sha256,
+            storage_key=storage_key,
+        )
+        session.commit()
+    except IntegrityError:
+        # The same file uploaded twice at the same moment: both passed the
+        # check above, the unique index stopped the second one.
+        session.rollback()
+        storage.delete(storage_key)
+        existing = repository.find_active_duplicate(session, tenant.id, sha256)
+        if existing is None:
+            raise
+        return _existing_document(response, existing)
 
-    # Runs after the response is sent (ADR 0008). Replaced by a RabbitMQ
-    # message in phase 2. It gets the factory, not this request's session:
-    # the session is closed when the request ends.
-    background_tasks.add_task(
-        process_document, session_factory, storage, extractor, document_id
-    )
+    # After the commit: the worker must find the row when the message arrives.
+    try:
+        queue.publish(document_id)
+    except QueueUnavailableError:
+        # The row exists but no message will ever process it. Mark it failed
+        # (the client sees why, and the unique index lets it upload again)
+        # rather than leave it pending forever (ADR 0009).
+        logger.exception("Could not queue document %s", document_id)
+        document.status = DocumentStatus.FAILED
+        document.error_message = "Could not queue the document: upload it again"
+        session.commit()
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Processing queue unavailable, try again later",
+        ) from None
 
     response.headers["Location"] = f"/documents/{document_id}"
+    return DocumentOut.model_validate(document)
+
+
+def _existing_document(response: Response, document: Document) -> DocumentOut:
+    response.status_code = status.HTTP_200_OK
+    response.headers["Location"] = f"/documents/{document.id}"
     return DocumentOut.model_validate(document)
 
 

@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Enum, ForeignKey, Index, String, Text, func
+from sqlalchemy import Enum, ForeignKey, Index, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -34,8 +34,16 @@ class Document(Base):
     __table_args__ = (
         # Every query filters by tenant first (ADR 0007); list newest first.
         Index("ix_documents_tenant_id_created_at", "tenant_id", "created_at"),
-        # Same file uploaded twice by a tenant: used for idempotency in phase 2.
-        Index("ix_documents_tenant_id_sha256", "tenant_id", "sha256"),
+        # A tenant cannot have the same file twice, unless the first one failed
+        # (ADR 0011). Partial unique index: failed rows are left out, so the
+        # client can upload the file again. Also serves the duplicate lookup.
+        Index(
+            "uq_documents_tenant_id_sha256_active",
+            "tenant_id",
+            "sha256",
+            unique=True,
+            postgresql_where=text("status <> 'failed'"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

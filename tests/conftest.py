@@ -5,9 +5,12 @@ its sub-folders. A test gets a fixture by naming it as a parameter.
 """
 
 import os
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
+import pika
+import pika.exceptions
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -16,12 +19,16 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from invoice_extractor.domain.models import ExtractedDocument
+from invoice_extractor.messaging.topology import Topology
 from invoice_extractor.storage import LocalFileStorage
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+psycopg://invoice:invoice@localhost:5434/invoice_test",
+)
+TEST_RABBITMQ_URL = os.environ.get(
+    "TEST_RABBITMQ_URL", "amqp://invoice:invoice@localhost:5672/%2F"
 )
 
 
@@ -145,3 +152,63 @@ def session_factory(db_connection: Connection) -> sessionmaker[Session]:
 def db_session(session_factory: sessionmaker[Session]) -> Iterator[Session]:
     with session_factory() as session:
         yield session
+
+
+# --- RabbitMQ fixtures -------------------------------------------------------
+# Tests that use them need RabbitMQ: `docker compose up -d rabbitmq`.
+
+
+@pytest.fixture(scope="session")
+def rabbitmq_parameters() -> pika.URLParameters:
+    parameters = pika.URLParameters(TEST_RABBITMQ_URL)
+    try:
+        pika.BlockingConnection(parameters).close()
+    except pika.exceptions.AMQPError:
+        pytest.skip("RabbitMQ is not running: docker compose up -d rabbitmq")
+    return parameters
+
+
+@pytest.fixture
+def topology(rabbitmq_parameters) -> Iterator[Topology]:
+    """Queues with a unique name for this test and short retry delays.
+
+    Unique names: tests never see each other's messages, nor the messages
+    of a worker running on the dev queues. Deleted after the test.
+    """
+    topology = Topology(name=f"test.{uuid.uuid4().hex[:8]}", retry_delays=(0.1, 0.2))
+    yield topology
+    with pika.BlockingConnection(rabbitmq_parameters) as connection:
+        channel = connection.channel()
+        for queue in topology.all_queues:
+            channel.queue_delete(queue)
+
+
+class Broker:
+    """Small helpers to look inside queues from a test."""
+
+    def __init__(self, parameters: pika.URLParameters, topology: Topology) -> None:
+        self._parameters = parameters
+        self._topology = topology
+
+    def count(self, queue: str) -> int:
+        with pika.BlockingConnection(self._parameters) as connection:
+            channel = connection.channel()
+            return channel.queue_declare(queue, passive=True).method.message_count
+
+    def get(self, queue: str) -> tuple[pika.BasicProperties, bytes] | None:
+        """Take one message out of the queue (acked), or None if empty."""
+        with pika.BlockingConnection(self._parameters) as connection:
+            channel = connection.channel()
+            method, properties, body = channel.basic_get(queue, auto_ack=True)
+            return None if method is None else (properties, body)
+
+    def publish_raw(self, queue: str, body: bytes) -> None:
+        with pika.BlockingConnection(self._parameters) as connection:
+            channel = connection.channel()
+            self._topology.declare(channel)
+            channel.basic_publish("", queue, body)
+
+
+@pytest.fixture
+def broker(rabbitmq_parameters, topology) -> Broker:
+    return Broker(rabbitmq_parameters, topology)

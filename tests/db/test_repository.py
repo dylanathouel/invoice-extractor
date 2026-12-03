@@ -11,7 +11,7 @@ from invoice_extractor.db.models import Document
 from invoice_extractor.domain.models import DocumentStatus
 
 
-def new_document(session, tenant_id, filename="invoice.pdf") -> Document:
+def new_document(session, tenant_id, filename="invoice.pdf", sha256=None) -> Document:
     return repository.add_document(
         session,
         document_id=uuid.uuid4(),
@@ -19,7 +19,7 @@ def new_document(session, tenant_id, filename="invoice.pdf") -> Document:
         filename=filename,
         content_type="application/pdf",
         size_bytes=123,
-        sha256="a" * 64,
+        sha256=sha256 or uuid.uuid4().hex * 2,  # 64 hex chars, unique content
         storage_key=f"{tenant_id}/{filename}",
     )
 
@@ -129,3 +129,66 @@ def test_database_rejects_an_unknown_status(db_session):
             text("UPDATE documents SET status = 'lost' WHERE id = :id"),
             {"id": document.id},
         )
+
+
+# --- Idempotency (ADR 0011) --------------------------------------------------
+
+
+def test_same_content_twice_is_refused_by_the_database(db_session):
+    acme, _ = repository.create_tenant(db_session, "Acme")
+    new_document(db_session, acme.id, sha256="b" * 64)
+
+    with pytest.raises(IntegrityError):
+        new_document(db_session, acme.id, sha256="b" * 64)
+
+
+def test_same_content_is_allowed_again_after_a_failure(db_session):
+    acme, _ = repository.create_tenant(db_session, "Acme")
+    first = new_document(db_session, acme.id, sha256="b" * 64)
+    first.status = DocumentStatus.FAILED
+    db_session.flush()
+
+    second = new_document(db_session, acme.id, sha256="b" * 64)
+
+    assert repository.find_active_duplicate(db_session, acme.id, "b" * 64) == second
+
+
+def test_two_tenants_can_upload_the_same_content(db_session):
+    acme, _ = repository.create_tenant(db_session, "Acme")
+    beta, _ = repository.create_tenant(db_session, "Beta")
+    new_document(db_session, acme.id, sha256="b" * 64)
+
+    new_document(db_session, beta.id, sha256="b" * 64)  # no error
+
+    assert repository.find_active_duplicate(db_session, beta.id, "c" * 64) is None
+
+
+@pytest.mark.parametrize("status", [DocumentStatus.PENDING, DocumentStatus.PROCESSING])
+def test_unfinished_document_can_be_claimed(db_session, status):
+    acme, _ = repository.create_tenant(db_session, "Acme")
+    document = new_document(db_session, acme.id)
+    document.status = status
+    db_session.flush()
+
+    assert repository.claim_document(db_session, document.id) == document.storage_key
+    db_session.refresh(document)
+    assert document.status == DocumentStatus.PROCESSING
+
+
+@pytest.mark.parametrize(
+    "status",
+    [DocumentStatus.COMPLETED, DocumentStatus.NEEDS_REVIEW, DocumentStatus.FAILED],
+)
+def test_finished_document_cannot_be_claimed(db_session, status):
+    acme, _ = repository.create_tenant(db_session, "Acme")
+    document = new_document(db_session, acme.id)
+    document.status = status
+    db_session.flush()
+
+    assert repository.claim_document(db_session, document.id) is None
+    db_session.refresh(document)
+    assert document.status == status
+
+
+def test_unknown_document_cannot_be_claimed(db_session):
+    assert repository.claim_document(db_session, uuid.uuid4()) is None

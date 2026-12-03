@@ -1,12 +1,13 @@
 """The processing job: extract one uploaded document and store the result.
 
-Phase 1: run by FastAPI BackgroundTasks, in the API process (ADR 0008).
-Phase 2: the same function will be called by a RabbitMQ worker.
+Called by the queue worker (ADR 0009). It knows nothing about RabbitMQ: its
+only contract with the worker is "return = done, raise = try again later".
 """
 
 import logging
 import uuid
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from invoice_extractor.db import repository
@@ -23,20 +24,20 @@ def process_document(
     storage: FileStorage,
     extractor: Extractor,
     document_id: uuid.UUID,
-) -> None:
-    # Step 1: claim the document (pending -> processing), in a short transaction.
+) -> DocumentStatus | None:
+    """Run one extraction. Returns the final status, or None if there was nothing to do.
+
+    Raises when another attempt may succeed (API down, rate limit, invalid
+    JSON...): the worker then retries later (ADR 0010). The document stays
+    `processing` meanwhile, and can be claimed again.
+    """
+    # Step 1: claim the document, atomically (ADR 0011). None = not found or
+    # already finished: a duplicate message costs nothing.
     with session_factory.begin() as session:
-        document = repository.get_document_for_processing(session, document_id)
-        if document is None:
-            logger.warning("Document %s not found, nothing to process", document_id)
-            return
-        if document.status != DocumentStatus.PENDING:
-            # Already processed or being processed: do not pay for a second
-            # LLM call. Real idempotency (concurrent workers) comes in phase 2.
-            logger.info("Document %s is %s, skipped", document_id, document.status)
-            return
-        document.status = DocumentStatus.PROCESSING
-        storage_key = document.storage_key
+        storage_key = repository.claim_document(session, document_id)
+    if storage_key is None:
+        logger.info("Document %s not found or already processed, skipped", document_id)
+        return None
 
     # Step 2: the slow part (seconds), with NO open transaction: holding a
     # database connection while waiting for the LLM would exhaust the pool.
@@ -44,31 +45,54 @@ def process_document(
         with storage.local_path(storage_key) as path:
             extracted = extractor.extract(path)
     except ExtractionError as exc:
-        _mark_failed(session_factory, document_id, str(exc))
-        return
-    except Exception:
-        # Anything else (API down, file missing, bug): the document must not
-        # stay stuck in "processing". Details go to the logs, not to the client.
-        logger.exception("Unexpected error while processing document %s", document_id)
-        _mark_failed(session_factory, document_id, "Unexpected error during extraction")
-        return
+        if exc.retryable:
+            raise
+        # Permanent: same file, same failure. Record it, do not retry.
+        mark_failed(session_factory, document_id, str(exc))
+        return DocumentStatus.FAILED
+    # Any other exception propagates: temporary until proven otherwise.
 
     # Step 3: business validation (ADR 0001, level 2) and save the result.
     issues = validate_business(extracted)
+    status = DocumentStatus.NEEDS_REVIEW if issues else DocumentStatus.COMPLETED
     with session_factory.begin() as session:
         document = repository.get_document_for_processing(session, document_id)
         document.extracted_data = extracted.model_dump(mode="json")
         document.issues = [issue.model_dump(mode="json") for issue in issues]
         document.model = extractor.model
-        document.status = (
-            DocumentStatus.NEEDS_REVIEW if issues else DocumentStatus.COMPLETED
-        )
+        document.error_message = None
+        document.status = status
+    return status
 
 
-def _mark_failed(
+def mark_failed(
     session_factory: sessionmaker[Session], document_id: uuid.UUID, message: str
 ) -> None:
+    """Final failure, shown to the client. Also used by the worker when it gives up."""
     with session_factory.begin() as session:
         document = repository.get_document_for_processing(session, document_id)
-        document.status = DocumentStatus.FAILED
-        document.error_message = message
+        if document is not None:
+            document.status = DocumentStatus.FAILED
+            document.error_message = message
+
+
+def reset_for_replay(
+    session_factory: sessionmaker[Session], document_id: uuid.UUID
+) -> bool:
+    """Put a dead-lettered document back to `pending`. False if it must not run again."""
+    try:
+        with session_factory.begin() as session:
+            document = repository.get_document_for_processing(session, document_id)
+            if document is None or document.status not in (
+                DocumentStatus.FAILED,
+                DocumentStatus.PROCESSING,  # dead-lettered after worker crashes
+            ):
+                return False
+            document.status = DocumentStatus.PENDING
+            document.error_message = None
+    except IntegrityError:
+        # The client uploaded the same file again after the failure: the new
+        # document is active, the unique index refuses a second one (ADR 0011).
+        logger.info("Document %s was uploaded again since, not replayed", document_id)
+        return False
+    return True

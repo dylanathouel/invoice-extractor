@@ -8,8 +8,9 @@ with an LLM, asynchronously, with multi-tenant isolation. The project includes
 a public benchmark measuring the field-level accuracy of several LLMs on
 Hebrew documents.
 
-**Status:** phase 1 (core) done: HTTP API with asynchronous processing,
-LLM extraction, PostgreSQL, multi-tenant API keys. See
+**Status:** phases 1-2 done: HTTP API, RabbitMQ queue and worker (retries,
+dead-letter queue, idempotency), LLM extraction, PostgreSQL, multi-tenant
+API keys. See
 [docs/PLAN.md](docs/PLAN.md) for the roadmap and [docs/adr/](docs/adr/) for
 architecture decisions.
 
@@ -23,11 +24,24 @@ Requirements: [uv](https://docs.astral.sh/uv/), Docker, an Anthropic API key.
 ```bash
 uv sync                                   # install dependencies
 cp .env.example .env                      # then set ANTHROPIC_API_KEY
-docker compose up -d --wait db            # PostgreSQL 17 on port 5434
+docker compose up -d --wait               # PostgreSQL 17 (5434) + RabbitMQ (5672)
 uv run alembic upgrade head               # create the tables
 uv run invoice-extractor create-tenant "Acme Ltd"   # prints an API key, once
-uv run fastapi dev src/invoice_extractor/api/app.py # http://127.0.0.1:8000/docs
+
+# Two processes, two terminals:
+uv run fastapi dev src/invoice_extractor/api/app.py # API: http://127.0.0.1:8000/docs
+uv run invoice-extractor worker                     # worker: runs the extractions
 ```
+
+```
+client --POST--> API --message--> RabbitMQ --> worker --> Claude
+   ^              |                               |
+   +--GET poll----+------------ PostgreSQL <------+
+```
+
+RabbitMQ management UI: http://localhost:15672 (invoice / invoice).
+Failed messages end in `documents.extract.dlq`; once the cause is fixed:
+`uv run invoice-extractor dlq-replay`.
 
 Upload a document, then poll its status:
 
@@ -37,6 +51,7 @@ curl -i -H "X-API-Key: $API_KEY" -F "file=@samples/tax_invoice_clean.png" \
 # 202 Accepted, Location: /documents/<id>
 curl -H "X-API-Key: $API_KEY" http://127.0.0.1:8000/documents/<id>
 # status: pending -> processing -> completed | needs_review | failed
+# Same file again: 200 with the existing document (no second extraction).
 ```
 
 Extract one file without the API or the database:
@@ -49,10 +64,11 @@ uv run invoice-extractor extract samples/tax_invoice_clean.png
 
 ## Tests
 ```bash
-docker compose up -d --wait db   # database tests are skipped without it
+docker compose up -d --wait      # database / RabbitMQ tests are skipped without them
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
 
-Tests never call the LLM (fake extractor) and run against a separate
-`invoice_test` database; each test runs in a transaction that is rolled back.
+Tests never call the LLM (fake extractor). They run against a separate
+`invoice_test` database (each test in a rolled-back transaction) and on
+RabbitMQ queues with unique names, deleted after each test.

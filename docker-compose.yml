@@ -1,4 +1,4 @@
-# Local development services. Start with: docker compose up -d
+# Local development services. Start with: docker compose up -d --wait
 services:
   db:
     image: postgres:17  # multi-arch image: runs natively on Apple Silicon (arm64)
@@ -19,5 +19,26 @@ services:
       timeout: 3s
       retries: 15
 
+  rabbitmq:
+    # "-management" adds the web UI: http://localhost:15672 (invoice / invoice)
+    image: rabbitmq:4-management  # multi-arch: native arm64
+    # RabbitMQ stores its data under its node name (rabbit@<hostname>): a
+    # fixed hostname keeps the queues when the container is recreated.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: invoice
+      RABBITMQ_DEFAULT_PASS: invoice  # local development only
+    ports:
+      - "5672:5672"    # AMQP: the API and the worker connect here
+      - "15672:15672"  # management UI
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   pgdata:
+  rabbitmqdata:

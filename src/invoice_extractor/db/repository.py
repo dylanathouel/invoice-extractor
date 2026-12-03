@@ -9,10 +9,11 @@ import hashlib
 import secrets
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from invoice_extractor.db.models import Document, Tenant
+from invoice_extractor.domain.models import DocumentStatus
 
 
 def hash_api_key(api_key: str) -> str:
@@ -88,6 +89,40 @@ def list_documents(
         .offset(offset)
     )
     return list(session.scalars(query))
+
+
+def find_active_duplicate(
+    session: Session, tenant_id: uuid.UUID, sha256: str
+) -> Document | None:
+    """The tenant's document with the same content, unless it failed (ADR 0011)."""
+    return session.scalar(
+        select(Document).where(
+            Document.tenant_id == tenant_id,
+            Document.sha256 == sha256,
+            Document.status != DocumentStatus.FAILED,
+        )
+    )
+
+
+def claim_document(session: Session, document_id: uuid.UUID) -> str | None:
+    """Mark a document `processing` and return its storage key, or None.
+
+    One atomic UPDATE ... WHERE status IN (...) RETURNING (ADR 0011):
+    Postgres checks the status and changes it in the same statement, with
+    the row locked. A finished document (completed, needs_review, failed)
+    is never claimed, so it never costs a second LLM call.
+    `processing` can be claimed again on purpose: it means an earlier
+    attempt died or failed, and the queue gave the message back.
+    """
+    return session.scalar(
+        update(Document)
+        .where(
+            Document.id == document_id,
+            Document.status.in_([DocumentStatus.PENDING, DocumentStatus.PROCESSING]),
+        )
+        .values(status=DocumentStatus.PROCESSING)
+        .returning(Document.storage_key)
+    )
 
 
 def get_document_for_processing(

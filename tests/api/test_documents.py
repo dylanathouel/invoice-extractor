@@ -1,7 +1,7 @@
-"""API tests: real routes and database, temporary storage, fake LLM.
+"""API tests: real routes and database, temporary storage, fake queue.
 
-TestClient runs background tasks before returning, so right after a POST
-the processing is already done: a GET shows the final status.
+The API only publishes a message; processing is tested in test_processing.py
+and the whole chain in test_pipeline.py.
 """
 
 import uuid
@@ -11,25 +11,46 @@ from fastapi.testclient import TestClient
 
 from invoice_extractor.api.app import create_app
 from invoice_extractor.api.dependencies import (
-    get_extractor,
+    get_queue,
     get_session_factory,
     get_settings,
     get_storage,
 )
 from invoice_extractor.config import Settings
 from invoice_extractor.db import repository
-from invoice_extractor.extraction.base import ExtractionError
+from invoice_extractor.messaging.publisher import QueueUnavailableError
 
-PNG = ("invoice.png", b"fake png bytes", "image/png")
+
+class FakeQueue:
+    """Implements DocumentQueue: records published ids, or fails if `down`."""
+
+    def __init__(self) -> None:
+        self.published: list[uuid.UUID] = []
+        self.down = False
+
+    def publish(self, document_id: uuid.UUID) -> None:
+        if self.down:
+            raise QueueUnavailableError("broker unreachable")
+        self.published.append(document_id)
+
+
+def png(content: bytes | None = None):
+    """A file to upload. Different content by default: no duplicate detection."""
+    return ("invoice.png", content or uuid.uuid4().bytes, "image/png")
 
 
 @pytest.fixture
-def app(session_factory, storage, fake_extractor):
+def queue():
+    return FakeQueue()
+
+
+@pytest.fixture
+def app(session_factory, storage, queue):
     app = create_app()
-    # Replace the real database, folder and LLM with the test ones.
+    # Replace the real database, folder and broker with the test ones.
     app.dependency_overrides[get_session_factory] = lambda: session_factory
     app.dependency_overrides[get_storage] = lambda: storage
-    app.dependency_overrides[get_extractor] = lambda: fake_extractor
+    app.dependency_overrides[get_queue] = lambda: queue
     return app
 
 
@@ -56,8 +77,8 @@ def beta(session_factory):
     return new_tenant(session_factory, "Beta")
 
 
-def upload(client, headers, file=PNG):
-    return client.post("/documents", headers=headers, files={"file": file})
+def upload(client, headers, file=None):
+    return client.post("/documents", headers=headers, files={"file": file or png()})
 
 
 # --- Health and authentication -----------------------------------------------
@@ -78,39 +99,61 @@ def test_wrong_api_key_is_rejected(client, acme):
 # --- Upload ------------------------------------------------------------------
 
 
-def test_upload_is_accepted_and_processed(client, acme, storage):
+def test_upload_is_accepted_and_queued(client, acme, queue, storage):
     response = upload(client, acme)
 
     assert response.status_code == 202
     body = response.json()
-    assert body["status"] == "pending"  # the response is sent before processing
+    assert body["status"] == "pending"
     assert response.headers["Location"] == f"/documents/{body['id']}"
     assert body["filename"] == "invoice.png"
     assert body["content_type"] == "image/png"
     assert "storage_key" not in body  # internal columns are not exposed
-
-    document = client.get(f"/documents/{body['id']}", headers=acme).json()
-    assert document["status"] == "completed"
-    assert document["extracted_data"]["total"] == "14160.00"
-    assert document["issues"] == []
-    assert document["model"] == "fake-model"
+    assert queue.published == [uuid.UUID(body["id"])]  # one message, after the commit
 
 
-def test_failed_extraction_is_visible_to_the_client(client, acme, fake_extractor):
-    fake_extractor.error = ExtractionError("The model refused")
+def test_same_file_twice_is_one_document(client, acme, queue):
+    """Idempotent upload (ADR 0011): no second document, no second LLM call."""
+    file = png(b"same bytes")
+    first = upload(client, acme, file)
 
-    document_id = upload(client, acme).json()["id"]
+    second = upload(client, acme, file)
 
-    document = client.get(f"/documents/{document_id}", headers=acme).json()
-    assert document["status"] == "failed"
-    assert document["error_message"] == "The model refused"
+    assert first.status_code == 202
+    assert second.status_code == 200
+    assert second.json()["id"] == first.json()["id"]
+    assert second.headers["Location"] == first.headers["Location"]
+    assert len(queue.published) == 1
 
 
-def test_unsupported_file_type_is_rejected(client, acme, fake_extractor):
+def test_same_file_in_two_tenants_is_two_documents(client, acme, beta):
+    file = png(b"same bytes")
+
+    assert upload(client, acme, file).status_code == 202
+    assert upload(client, beta, file).status_code == 202
+
+
+def test_queue_down_fails_the_document_and_allows_a_new_upload(client, acme, queue):
+    file = png(b"same bytes")
+    queue.down = True
+
+    response = upload(client, acme, file)
+
+    assert response.status_code == 503
+    [failed] = client.get("/documents", headers=acme).json()["items"]
+    assert failed["status"] == "failed"  # visible, not stuck in "pending"
+
+    queue.down = False
+    retry = upload(client, acme, file)
+    assert retry.status_code == 202  # the failed copy does not block it
+    assert retry.json()["id"] != failed["id"]
+
+
+def test_unsupported_file_type_is_rejected(client, acme, queue):
     response = upload(client, acme, ("notes.txt", b"hello", "text/plain"))
 
     assert response.status_code == 415
-    assert fake_extractor.calls == []
+    assert queue.published == []
 
 
 def test_type_is_decided_by_extension_not_client_content_type(client, acme):
@@ -121,7 +164,10 @@ def test_type_is_decided_by_extension_not_client_content_type(client, acme):
 
 
 def test_empty_file_is_rejected(client, acme):
-    assert upload(client, acme, ("invoice.png", b"", "image/png")).status_code == 400
+    response = client.post(
+        "/documents", headers=acme, files={"file": ("a.png", b"", "image/png")}
+    )
+    assert response.status_code == 400
 
 
 def test_too_large_file_is_rejected(app, client, acme):

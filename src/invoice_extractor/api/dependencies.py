@@ -2,13 +2,14 @@
 
 Routes never build these objects themselves. They declare what they need
 (`Depends(get_session)`), and tests replace them with
-`app.dependency_overrides` (test database, temporary folder, fake LLM).
+`app.dependency_overrides` (test database, temporary folder, fake queue).
 """
 
 from collections.abc import Iterator
 from functools import lru_cache
 from typing import Annotated
 
+import pika
 from fastapi import Depends, HTTPException, Security, status
 from fastapi.security import APIKeyHeader
 from sqlalchemy.orm import Session, sessionmaker
@@ -17,8 +18,8 @@ from invoice_extractor.config import Settings, get_settings
 from invoice_extractor.db import repository
 from invoice_extractor.db.models import Tenant
 from invoice_extractor.db.session import create_session_factory
-from invoice_extractor.extraction.base import Extractor
-from invoice_extractor.extraction.claude import create_claude_extractor
+from invoice_extractor.messaging.publisher import DocumentQueue, RabbitMQPublisher
+from invoice_extractor.messaging.topology import Topology
 from invoice_extractor.storage import FileStorage, LocalFileStorage
 
 
@@ -41,9 +42,15 @@ def get_storage(settings: Annotated[Settings, Depends(get_settings)]) -> FileSto
 
 
 @lru_cache
-def get_extractor() -> Extractor:
-    """One LLM client for the whole process (it keeps HTTP connections open)."""
-    return create_claude_extractor(get_settings())
+def get_queue() -> DocumentQueue:
+    """Where uploads are sent for extraction (ADR 0009).
+
+    The API never calls the LLM itself, so it does not need the Anthropic
+    key: only the worker has it (least privilege).
+    """
+    return RabbitMQPublisher(
+        pika.URLParameters(get_settings().rabbitmq_url), Topology()
+    )
 
 
 # auto_error=False: we raise our own 401 with a clear message.
@@ -68,7 +75,6 @@ def get_current_tenant(
 # Short names for route signatures.
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 SessionDep = Annotated[Session, Depends(get_session)]
-SessionFactoryDep = Annotated[sessionmaker[Session], Depends(get_session_factory)]
 StorageDep = Annotated[FileStorage, Depends(get_storage)]
-ExtractorDep = Annotated[Extractor, Depends(get_extractor)]
+QueueDep = Annotated[DocumentQueue, Depends(get_queue)]
 TenantDep = Annotated[Tenant, Depends(get_current_tenant)]

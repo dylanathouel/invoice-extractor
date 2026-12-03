@@ -1,7 +1,8 @@
 # ADR 0008: Asynchronous upload API and file storage
 
 ## Status
-Accepted (2026-12-03)
+Accepted (2026-12-03). Decision 2 (BackgroundTasks) replaced by
+[ADR 0009](0009-rabbitmq-queue-and-worker.md) in phase 2.
 
 ## Context
 An extraction takes 5 to 30 seconds (LLM call). An HTTP request that waits

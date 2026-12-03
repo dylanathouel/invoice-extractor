@@ -38,11 +38,12 @@ Tick `[x]` when a step is done. Add short notes (date, ADR link) when useful.
   - [x] API tests (dependency overrides, tenant isolation) + real end-to-end run
 
 ## Phase 2 — Async
-- [ ] Split API and worker
-- [ ] Message queue (RabbitMQ)
-- [ ] Retries
-- [ ] Idempotency
-- [ ] Dead-letter queue
+- [x] Split API and worker (`invoice-extractor worker`, graceful SIGTERM) ([ADR 0009](adr/0009-rabbitmq-queue-and-worker.md))
+- [x] Message queue (RabbitMQ 4, quorum queues, pika, publisher confirms)
+- [x] Retries: permanent vs temporary errors, TTL retry queues 10 s / 60 s / 300 s ([ADR 0010](adr/0010-retries-and-dead-letter-queue.md))
+- [x] Idempotency: atomic claim + upload dedupe by content hash ([ADR 0011](adr/0011-idempotency.md))
+- [x] Dead-letter queue + `invoice-extractor dlq-replay`
+- [x] Tests against a real RabbitMQ + end-to-end pipeline tests
 
 ## Phase 3 — Tests and CI/CD
 - [ ] Test strategy (unit / integration)
