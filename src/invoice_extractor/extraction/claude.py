@@ -8,7 +8,11 @@ from pydantic import ValidationError
 
 from invoice_extractor.config import Settings
 from invoice_extractor.domain.models import ExtractedDocument
-from invoice_extractor.extraction.base import MEDIA_TYPES, ExtractionError
+from invoice_extractor.extraction.base import (
+    MEDIA_TYPES,
+    ExtractionError,
+    InvalidOutputError,
+)
 from invoice_extractor.extraction.prompt import SYSTEM_PROMPT, USER_INSTRUCTION
 
 # The JSON Schema of our model, adapted to what the API accepts.
@@ -26,7 +30,18 @@ class ClaudeExtractor:
         self.model = model
 
     def extract(self, path: Path) -> ExtractedDocument:
-        response = self._client.beta.messages.create(
+        try:
+            response = self._create(path)
+        except anthropic.BadRequestError as exc:
+            # 400: the API rejects THIS request (unreadable or too large file).
+            # Sending it again cannot work: permanent failure. Other API
+            # errors (429 rate limit, 5xx, network) are temporary: they are
+            # retried by the SDK, then by the queue worker (ADR 0010).
+            raise ExtractionError("The model API rejected the document") from exc
+        return _parse_response(response)
+
+    def _create(self, path: Path):
+        return self._client.beta.messages.create(
             model=self.model,
             max_tokens=16000,
             system=SYSTEM_PROMPT,
@@ -48,7 +63,6 @@ class ClaudeExtractor:
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
         )
-        return _parse_response(response)
 
 
 def _document_block(path: Path) -> dict:
@@ -86,7 +100,8 @@ def _parse_response(response) -> ExtractedDocument:
     3. Find the first block with block.type == "text" (thinking blocks may
        come before it). No text block -> ExtractionError.
     4. ExtractedDocument.model_validate_json(text). Pydantic ValidationError
-       -> ExtractionError (ADR 0001: schema failure = system failure).
+       -> InvalidOutputError (ADR 0001: schema failure = system failure,
+       retried by the worker).
        Hint: `raise ExtractionError(...) from exc` keeps the original error.
     """
     # 1 and 2: the model refused, or the output was cut
@@ -110,7 +125,7 @@ def _parse_response(response) -> ExtractedDocument:
     try:
         return ExtractedDocument.model_validate_json(text)
     except ValidationError as exc:
-        raise ExtractionError("The JSON does not match the schema") from exc
+        raise InvalidOutputError("The JSON does not match the schema") from exc
 
 
 def create_claude_extractor(settings: Settings) -> ClaudeExtractor:

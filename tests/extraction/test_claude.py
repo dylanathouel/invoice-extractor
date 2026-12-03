@@ -4,11 +4,13 @@ import base64
 import json
 from types import SimpleNamespace
 
+import anthropic
+import httpx
 import pytest
 from pydantic import ValidationError
 
 from invoice_extractor.domain.models import DocumentType, ExtractedDocument
-from invoice_extractor.extraction.base import ExtractionError
+from invoice_extractor.extraction.base import ExtractionError, InvalidOutputError
 from invoice_extractor.extraction.claude import (
     OUTPUT_SCHEMA,
     ClaudeExtractor,
@@ -36,6 +38,8 @@ class FakeMessages:
 
     def create(self, **kwargs):
         self.calls.append(kwargs)
+        if isinstance(self.response, Exception):
+            raise self.response  # simulate an API error
         return self.response
 
 
@@ -107,19 +111,24 @@ def test_valid_json_becomes_a_document(valid_payload):
         (fake_response(None), "no text block"),
     ],
 )
-def test_unusable_response_raises(response, reason):
-    with pytest.raises(ExtractionError):
+def test_unusable_response_raises_a_permanent_error(response, reason):
+    with pytest.raises(ExtractionError) as exc_info:
         _parse_response(response)
+
+    # Same file, same answer: retrying would only cost money (ADR 0010).
+    assert not exc_info.value.retryable
 
 
 def test_schema_mismatch_keeps_the_pydantic_error(valid_payload):
     del valid_payload["total"]
 
-    with pytest.raises(ExtractionError) as exc_info:
+    with pytest.raises(InvalidOutputError) as exc_info:
         _parse_response(fake_response(json.dumps(valid_payload)))
 
     # `raise ... from exc` stores the original error in __cause__.
     assert isinstance(exc_info.value.__cause__, ValidationError)
+    # ADR 0001: a schema failure is a system failure, worth another attempt.
+    assert exc_info.value.retryable
 
 
 # --- ClaudeExtractor.extract (end to end, fake client) -----------------------
@@ -140,3 +149,33 @@ def test_extract_sends_the_document_and_returns_the_result(tmp_path, valid_paylo
     assert call["output_config"]["format"]["schema"] == OUTPUT_SCHEMA
     first_block = call["messages"][0]["content"][0]
     assert first_block["type"] == "document"
+
+
+def api_error(error_class, status_code: int) -> anthropic.APIStatusError:
+    """A real SDK exception, as raised for an HTTP error status."""
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    response = httpx.Response(status_code, request=request)
+    return error_class("error", response=response, body=None)
+
+
+def test_rejected_document_is_a_permanent_error(tmp_path):
+    path = tmp_path / "invoice.png"
+    path.write_bytes(b"not really a png")
+    client = fake_client(api_error(anthropic.BadRequestError, 400))
+    extractor = ClaudeExtractor(client=client, model="test-model")
+
+    with pytest.raises(ExtractionError) as exc_info:
+        extractor.extract(path)
+
+    assert not exc_info.value.retryable
+
+
+def test_temporary_api_errors_are_not_hidden(tmp_path):
+    """429 / 5xx propagate as they are: the worker retries them later."""
+    path = tmp_path / "invoice.png"
+    path.write_bytes(b"png")
+    client = fake_client(api_error(anthropic.RateLimitError, 429))
+    extractor = ClaudeExtractor(client=client, model="test-model")
+
+    with pytest.raises(anthropic.RateLimitError):
+        extractor.extract(path)

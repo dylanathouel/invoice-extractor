@@ -17,12 +17,26 @@ MEDIA_TYPES = {
 
 
 class ExtractionError(Exception):
-    """The LLM output could not be turned into an ExtractedDocument.
+    """The document could not be turned into an ExtractedDocument.
 
-    This is a SYSTEM failure (ADR 0001, level 1): the caller may retry.
+    By default the failure is permanent: trying again with the same file
+    gives the same result (the model refused, the file is unreadable...),
+    so the document is marked failed at once (ADR 0010).
     A document with business problems is NOT an ExtractionError: it is a
     valid ExtractedDocument whose issues come from validate_business.
     """
+
+    retryable = False
+
+
+class InvalidOutputError(ExtractionError):
+    """The model answered, but its JSON does not match the schema.
+
+    A system failure (ADR 0001, level 1): the model samples its answer, so a
+    new attempt may succeed. The queue worker retries it (ADR 0010).
+    """
+
+    retryable = True
 
 
 class Extractor(Protocol):
