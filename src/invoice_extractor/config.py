@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     # do not need it; the extractor checks it is set before use.
     anthropic_api_key: SecretStr | None = None
     extraction_model: str = "claude-opus-5-5"
+    # Review agent for needs_review documents (ADR 0015). Off = the worker
+    # leaves them for a human, as before.
+    review_enabled: bool = True
+    review_model: str = "claude-opus-5-5"
 
     # Local Postgres from docker-compose.yml (port 5434). psycopg 3 driver.
     database_url: str = "postgresql+psycopg://invoice:invoice@localhost:5434/invoice"

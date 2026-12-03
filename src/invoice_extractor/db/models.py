@@ -76,6 +76,10 @@ class Document(Base):
     issues: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     error_message: Mapped[str | None] = mapped_column(Text)
     model: Mapped[str | None] = mapped_column(String(100))  # which LLM extracted it
+    # The review agent's answer and what it changed, for needs_review
+    # documents (ADR 0015). The shape is owned by StoredReview.
+    review: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    reviewed_at: Mapped[datetime | None]
 
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

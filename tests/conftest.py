@@ -27,8 +27,10 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from invoice_extractor.domain.models import ExtractedDocument
-from invoice_extractor.extraction.base import Extraction
+from invoice_extractor.extraction.base import Extraction, Usage
 from invoice_extractor.messaging.topology import Topology
+from invoice_extractor.review.agent import ReviewOutcome
+from invoice_extractor.review.models import ReviewAnswer
 from invoice_extractor.storage import LocalFileStorage
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -115,6 +117,33 @@ class FakeExtractor:
 @pytest.fixture
 def fake_extractor(extracted_document) -> FakeExtractor:
     return FakeExtractor(extracted_document)
+
+
+class FakeReviewer:
+    """Implements the Reviewer protocol without an LLM: returns `answer`."""
+
+    model = "fake-reviewer"
+
+    def __init__(self) -> None:
+        self.answer = ReviewAnswer(
+            verdict="confirmed_problem",
+            summary="The document itself has the issue.",
+            findings=[],
+            corrections=[],
+        )
+        self.error: Exception | None = None
+        self.calls: list[tuple] = []
+
+    def review(self, path, extracted, issues) -> ReviewOutcome:
+        self.calls.append((path, extracted, issues))
+        if self.error is not None:
+            raise self.error
+        return ReviewOutcome(self.answer, self.model, turns=2, usage=Usage())
+
+
+@pytest.fixture
+def fake_reviewer() -> FakeReviewer:
+    return FakeReviewer()
 
 
 @pytest.fixture

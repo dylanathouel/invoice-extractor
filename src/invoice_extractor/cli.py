@@ -4,6 +4,7 @@ uv run invoice-extractor extract samples/tax_invoice_clean.png
 uv run invoice-extractor create-tenant "Acme Ltd"
 uv run invoice-extractor worker
 uv run invoice-extractor dlq-replay
+uv run invoice-extractor review --pending
 uv run invoice-extractor eval run --model claude-haiku-5-5   (see evaluation/cli.py)
 """
 
@@ -12,6 +13,7 @@ import json
 import logging
 import signal
 import sys
+import uuid
 from functools import partial
 from pathlib import Path
 
@@ -19,7 +21,7 @@ import pika
 from sqlalchemy.exc import IntegrityError
 
 from invoice_extractor.config import get_settings
-from invoice_extractor.db.repository import create_tenant
+from invoice_extractor.db.repository import create_tenant, list_unreviewed
 from invoice_extractor.db.session import create_session_factory
 from invoice_extractor.domain.validation import validate_business
 from invoice_extractor.evaluation import cli as eval_cli
@@ -28,7 +30,13 @@ from invoice_extractor.extraction.claude import create_claude_extractor
 from invoice_extractor.messaging.replay import replay_dead_letters
 from invoice_extractor.messaging.topology import Topology
 from invoice_extractor.messaging.worker import Worker
-from invoice_extractor.processing import mark_failed, process_document, reset_for_replay
+from invoice_extractor.processing import (
+    extract_then_review,
+    mark_failed,
+    reset_for_replay,
+    review_document,
+)
+from invoice_extractor.review.agent import create_claude_reviewer
 from invoice_extractor.storage import LocalFileStorage
 
 logger = logging.getLogger(__name__)
@@ -71,14 +79,16 @@ def _create_tenant(args: argparse.Namespace) -> int:
 def _worker(args: argparse.Namespace) -> int:
     settings = get_settings()
     session_factory = create_session_factory(settings.database_url)
+    reviewer = create_claude_reviewer(settings) if settings.review_enabled else None
     worker = Worker(
         pika.URLParameters(settings.rabbitmq_url),
         Topology(),
         handle=partial(
-            process_document,
+            extract_then_review,
             session_factory,
             LocalFileStorage(settings.storage_dir),
             create_claude_extractor(settings),
+            reviewer,
         ),
         give_up=partial(mark_failed, session_factory),
     )
@@ -108,6 +118,29 @@ def _dlq_replay(_args: argparse.Namespace) -> int:
     )
     print(f"{replayed} message(s) sent back to the queue")
     return 0
+
+
+def _review(args: argparse.Namespace) -> int:
+    """Run the review agent by hand: one document, or every one not reviewed yet."""
+    settings = get_settings()
+    session_factory = create_session_factory(settings.database_url)
+    if args.pending:
+        with session_factory() as session:
+            ids = list_unreviewed(session, limit=args.limit)
+    else:
+        ids = [args.document_id]
+    reviewer = create_claude_reviewer(settings)
+    storage = LocalFileStorage(settings.storage_dir)
+    failures = 0
+    for document_id in ids:
+        try:
+            status = review_document(session_factory, storage, reviewer, document_id)
+        except Exception as exc:  # noqa: BLE001 - report it, go on with the others
+            failures += 1
+            print(f"{document_id}: review failed: {exc}", file=sys.stderr)
+            continue
+        print(f"{document_id}: {status or 'nothing to review'}")
+    return 1 if failures else 0
 
 
 def main() -> None:
@@ -145,6 +178,17 @@ def main() -> None:
         "dlq-replay", help="Send the dead-letter queue back for processing"
     )
     replay.set_defaults(handler=_dlq_replay)
+
+    review = commands.add_parser(
+        "review", help="Run the review agent on needs_review documents"
+    )
+    target = review.add_mutually_exclusive_group(required=True)
+    target.add_argument("document_id", nargs="?", type=uuid.UUID)
+    target.add_argument(
+        "--pending", action="store_true", help="Every document not reviewed yet"
+    )
+    review.add_argument("--limit", type=int, default=20)
+    review.set_defaults(handler=_review)
 
     eval_cli.add_commands(commands)
 

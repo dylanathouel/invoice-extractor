@@ -49,6 +49,15 @@ class Usage:
     cache_read_input_tokens: int = 0
     cache_creation_input_tokens: int = 0
 
+    def __add__(self, other: "Usage") -> "Usage":
+        """Sum of two calls: an agent loop makes several."""
+        return Usage(
+            self.input_tokens + other.input_tokens,
+            self.output_tokens + other.output_tokens,
+            self.cache_read_input_tokens + other.cache_read_input_tokens,
+            self.cache_creation_input_tokens + other.cache_creation_input_tokens,
+        )
+
 
 @dataclass(frozen=True)
 class Extraction:

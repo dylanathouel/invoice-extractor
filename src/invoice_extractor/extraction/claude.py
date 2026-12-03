@@ -55,7 +55,7 @@ class ClaudeExtractor:
         return Extraction(
             document=_parse_response(response),
             model=response.model,
-            usage=_usage(response.usage),
+            usage=usage_from_api(response.usage),
         )
 
     def _create(self, path: Path):
@@ -75,7 +75,7 @@ class ClaudeExtractor:
                 {
                     "role": "user",
                     "content": [
-                        _document_block(path),
+                        document_block(path),
                         {"type": "text", "text": USER_INSTRUCTION},
                     ],
                 }
@@ -88,7 +88,7 @@ class ClaudeExtractor:
         )
 
 
-def _document_block(path: Path) -> dict:
+def document_block(path: Path) -> dict:
     """Read the file and build the content block the API expects.
 
     PDF:   {"type": "document", "source": {"type": "base64",
@@ -151,7 +151,7 @@ def _parse_response(response) -> ExtractedDocument:
         raise InvalidOutputError("The JSON does not match the schema") from exc
 
 
-def _usage(usage) -> Usage:
+def usage_from_api(usage) -> Usage:
     """Copy the token counts of the response (the cache fields may be None)."""
     return Usage(
         input_tokens=usage.input_tokens,

@@ -126,11 +126,28 @@ def claim_document(session: Session, document_id: uuid.UUID) -> str | None:
 
 
 def get_document_for_processing(
-    session: Session, document_id: uuid.UUID
+    session: Session, document_id: uuid.UUID, *, lock: bool = False
 ) -> Document | None:
     """Internal use by the processing job only: no tenant filter.
 
     The job receives a document id that our own code created; it never comes
     from a client request. Never call this from an API route.
+    lock=True: SELECT ... FOR UPDATE, the row stays locked until the end of
+    the transaction (two writers cannot both check-then-write).
     """
-    return session.get(Document, document_id)
+    return session.get(Document, document_id, with_for_update=lock)
+
+
+def list_unreviewed(session: Session, limit: int = 100) -> list[uuid.UUID]:
+    """needs_review documents the review agent has not seen yet (all tenants).
+
+    For the `review --pending` operator command, never for an API route.
+    """
+    query = (
+        select(Document.id)
+        .where(Document.status == DocumentStatus.NEEDS_REVIEW)
+        .where(Document.review.is_(None))
+        .order_by(Document.created_at)
+        .limit(limit)
+    )
+    return list(session.scalars(query))

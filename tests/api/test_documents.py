@@ -5,6 +5,7 @@ and the whole chain in test_pipeline.py.
 """
 
 import uuid
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +20,7 @@ from invoice_extractor.api.dependencies import (
 from invoice_extractor.config import Settings
 from invoice_extractor.db import repository
 from invoice_extractor.messaging.publisher import QueueUnavailableError
+from invoice_extractor.processing import extract_then_review
 
 
 class FakeQueue:
@@ -248,3 +250,27 @@ def test_simultaneous_identical_uploads_make_one_document(
     assert len(queue.published) == 1
     # The losing request's file was deleted: one file on disk, not two.
     assert len(list((tmp_path / "storage").rglob("*.png"))) == 1
+
+
+def test_review_of_the_agent_is_shown(
+    client,
+    acme,
+    session_factory,
+    storage,
+    fake_extractor,
+    fake_reviewer,
+    extracted_document,
+):
+    """A needs_review document, then the review agent: the API shows its verdict."""
+    document_id = upload(client, acme).json()["id"]
+    fake_extractor.result = extracted_document.model_copy(update={"total": Decimal(1)})
+    extract_then_review(
+        session_factory, storage, fake_extractor, fake_reviewer, uuid.UUID(document_id)
+    )
+
+    body = client.get(f"/documents/{document_id}", headers=acme).json()
+
+    assert body["status"] == "needs_review"
+    assert body["review"]["verdict"] == "confirmed_problem"
+    assert body["review"]["decision"].startswith("No correction")
+    assert body["review"]["issues_before"][0]["code"] == "total_mismatch"

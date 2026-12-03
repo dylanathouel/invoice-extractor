@@ -7,6 +7,7 @@ the database is the test database.
 import json
 import signal
 import sys
+import uuid
 
 import pytest
 
@@ -90,7 +91,7 @@ class FakeWorker:
 
 
 @pytest.fixture
-def worker_command(monkeypatch, fake_extractor):
+def worker_command(monkeypatch, fake_extractor, fake_reviewer):
     """Run `worker` with a fake Worker; returns (worker, signal handlers)."""
     workers: list[FakeWorker] = []
     handlers = {}
@@ -105,6 +106,7 @@ def worker_command(monkeypatch, fake_extractor):
 
     monkeypatch.setattr(cli, "Worker", build_worker)
     monkeypatch.setattr(cli, "create_claude_extractor", lambda settings: fake_extractor)
+    monkeypatch.setattr(cli, "create_claude_reviewer", lambda settings: fake_reviewer)
     monkeypatch.setattr(signal, "signal", record_handler)
 
     def run(*args):
@@ -146,3 +148,40 @@ def test_dlq_replay_reports_how_many_messages(monkeypatch, capsys):
 
     assert run_cli(monkeypatch, "dlq-replay") == 0
     assert "2 message(s) sent back" in capsys.readouterr().out
+
+
+# --- review ------------------------------------------------------------------
+
+
+@pytest.fixture
+def review_command(monkeypatch, session_factory, fake_reviewer):
+    monkeypatch.setattr(cli, "create_session_factory", lambda url: session_factory)
+    monkeypatch.setattr(cli, "create_claude_reviewer", lambda settings: fake_reviewer)
+    calls = []
+
+    def fake_review(factory, storage, reviewer, document_id):
+        calls.append(document_id)
+        if str(document_id).startswith("0"):
+            raise RuntimeError("API down")
+        return "completed"
+
+    monkeypatch.setattr(cli, "review_document", fake_review)
+    return calls
+
+
+def test_review_one_document(monkeypatch, capsys, review_command):
+    document_id = "f" * 8 + "-0000-0000-0000-" + "0" * 12
+
+    assert run_cli(monkeypatch, "review", document_id) == 0
+    assert f"{document_id}: completed" in capsys.readouterr().out
+
+
+def test_review_pending_goes_on_after_a_failure(monkeypatch, capsys, review_command):
+    ids = [uuid.UUID(int=1), uuid.UUID("f" * 32)]  # the first one fails
+    monkeypatch.setattr(cli, "list_unreviewed", lambda session, limit: ids)
+
+    assert run_cli(monkeypatch, "review", "--pending") == 1
+    assert review_command == ids
+    captured = capsys.readouterr()
+    assert "review failed: API down" in captured.err
+    assert "completed" in captured.out

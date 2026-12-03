@@ -20,9 +20,9 @@ from invoice_extractor.extraction.claude import (
     FALLBACK_MODELS,
     OUTPUT_SCHEMA,
     ClaudeExtractor,
-    _document_block,
     _parse_response,
     create_claude_extractor,
+    document_block,
 )
 
 # --- Fakes -------------------------------------------------------------------
@@ -65,15 +65,15 @@ def fake_client(response: SimpleNamespace) -> SimpleNamespace:
     return SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages(response)))
 
 
-# --- _document_block ---------------------------------------------------------
+# --- document_block ---------------------------------------------------------
 # tmp_path is a pytest fixture: a new empty folder for each test.
 
 
-def test_pdf_becomes_a_document_block(tmp_path):
+def test_pdf_becomes_adocument_block(tmp_path):
     path = tmp_path / "invoice.pdf"
     path.write_bytes(b"%PDF-fake")
 
-    block = _document_block(path)
+    block = document_block(path)
 
     assert block["type"] == "document"
     assert block["source"]["media_type"] == "application/pdf"
@@ -95,7 +95,7 @@ def test_image_becomes_an_image_block(tmp_path, filename, media_type):
     path = tmp_path / filename
     path.write_bytes(b"fake image")
 
-    block = _document_block(path)
+    block = document_block(path)
 
     assert block["type"] == "image"
     assert block["source"]["media_type"] == media_type
@@ -107,7 +107,7 @@ def test_unsupported_file_is_rejected(tmp_path, filename):
     path.write_bytes(b"x")
 
     with pytest.raises(ExtractionError):
-        _document_block(path)
+        document_block(path)
 
 
 # --- _parse_response ---------------------------------------------------------

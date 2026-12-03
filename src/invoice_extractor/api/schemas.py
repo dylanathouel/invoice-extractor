@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
 
 from invoice_extractor.domain.models import DocumentStatus, ExtractedDocument
 from invoice_extractor.domain.validation import ValidationIssue
+from invoice_extractor.review.models import StoredReview
 
 
 class DocumentOut(BaseModel):
@@ -29,6 +30,8 @@ class DocumentOut(BaseModel):
     issues: list[ValidationIssue] | None
     error_message: str | None
     model: str | None
+    # The review agent's verdict and corrections, if it ran (ADR 0015).
+    review: StoredReview | None
     created_at: datetime
     updated_at: datetime
 
