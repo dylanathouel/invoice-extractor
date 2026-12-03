@@ -25,21 +25,26 @@ ECS, RDS, Secrets Manager, CloudWatch), Terraform.
 ## Working rules
 - Speak French with Dylan. Everything in the repo (code, comments, docs, ADRs,
   commit messages) is in English.
-- One small step at a time. Before each step: explain WHAT and WHY in a few
-  sentences, then wait for Dylan's go.
-- Dylan writes the important code. Give skeletons with TODOs and hints, not
-  solutions. Boilerplate (config, imports) is OK, but say so.
-- Review Dylan's code: say what is wrong and why before suggesting a fix.
+- Working method (since 2026-12-03): Claude builds a WHOLE phase (code, tests,
+  ADRs, docs, commits), then gives Dylan a recap in French: what was built,
+  why each choice, how to run it, and interview questions. Dylan reviews,
+  asks questions, then says go for the next phase. Do not start the next
+  phase without his go.
+- The recap must let Dylan explain and defend every part in an interview:
+  plain words, the "why" before the "how", trade-offs named.
+- When Dylan writes or changes code himself, review it: say what is wrong
+  and why before suggesting a fix.
 - On errors: don't fix immediately. Teach how to read the error first (which
   line matters, what it means, where to look), then let Dylan find the fix.
-- Real design choice: present 2-3 options with trade-offs, let Dylan choose,
-  help write a short ADR in simple words.
+- Real design choice: inside a phase, pick the option you recommend, record
+  it in a short ADR (options + trade-offs, simple words), and flag it in the
+  recap so Dylan can overrule it. Ask first only if the choice changes the
+  project's direction (e.g. RabbitMQ vs SQS).
 - Be honest: call out bad or over-engineered ideas.
 - Unknown domains (e.g. Israeli tax rules): guide directly, don't quiz.
 - Never add a dependency without explaining what it is and why.
 - Never jump ahead to the next phase.
-- End of each step: 3-line summary of what was learned + one real interview
-  question on it.
+- Stage files by name before committing (never `git add -A`).
 - Flag anything relevant to the AWS Certified Developer – Associate exam
   (Dylan's exam: December 2026).
 

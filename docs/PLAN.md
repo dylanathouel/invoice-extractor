@@ -19,11 +19,11 @@ Tick `[x]` when a step is done. Add short notes (date, ADR link) when useful.
   - [x] Date-based rules: `vat_rate_at(date)`, `allocation_threshold_at(date)` ([ADR 0003](adr/0003-time-based-rules-as-tables.md))
   - [x] VAT number check digit
   - [x] `validate_business(doc) -> list[ValidationIssue]` ([ADR 0004](adr/0004-validation-issues-as-structured-objects.md))
-- [ ] (b) LLM extraction, output validated by Pydantic ([ADR 0005](adr/0005-llm-access-and-structured-output.md))
+- [x] (b) LLM extraction, output validated by Pydantic ([ADR 0005](adr/0005-llm-access-and-structured-output.md))
   - [x] Settings (`.env`, `SecretStr`) + `anthropic` SDK
   - [x] `Extractor` protocol + `ClaudeExtractor` (structured output)
   - [x] Tests with a fake client (no API call)
-  - [ ] Real run on a fictitious invoice
+  - [x] Real run on fictitious invoices (`samples/`, CLI `invoice-extractor extract`)
 - [ ] (c) PostgreSQL with Docker + SQLAlchemy + Alembic migrations
 - [ ] (d) FastAPI endpoints + file storage
 
