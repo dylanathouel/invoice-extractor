@@ -10,14 +10,28 @@ from invoice_extractor.config import Settings
 from invoice_extractor.domain.models import ExtractedDocument
 from invoice_extractor.extraction.base import (
     MEDIA_TYPES,
+    Extraction,
     ExtractionError,
     InvalidOutputError,
+    Usage,
 )
 from invoice_extractor.extraction.prompt import SYSTEM_PROMPT, USER_INSTRUCTION
 
 # The JSON Schema of our model, adapted to what the API accepts.
 # Computed once, when the module is imported.
 OUTPUT_SCHEMA = anthropic.transform_schema(ExtractedDocument)
+
+# Models that accept server-side refusal fallbacks (ADR 0005). Haiku 5.5 has
+# none: the parameter would be rejected, so it is only sent to these models.
+FALLBACK_MODELS = frozenset(
+    {
+        "claude-fable-5-2",
+        "claude-fable-5-1",
+        "claude-opus-5-5",
+        "claude-opus-5",
+        "claude-sonnet-5-5",
+    }
+)
 
 
 class ClaudeExtractor:
@@ -29,7 +43,7 @@ class ClaudeExtractor:
         self._client = client
         self.model = model
 
-    def extract(self, path: Path) -> ExtractedDocument:
+    def extract(self, path: Path) -> Extraction:
         try:
             response = self._create(path)
         except anthropic.BadRequestError as exc:
@@ -38,9 +52,21 @@ class ClaudeExtractor:
             # errors (429 rate limit, 5xx, network) are temporary: they are
             # retried by the SDK, then by the queue worker (ADR 0010).
             raise ExtractionError("The model API rejected the document") from exc
-        return _parse_response(response)
+        return Extraction(
+            document=_parse_response(response),
+            model=response.model,
+            usage=_usage(response.usage),
+        )
 
     def _create(self, path: Path):
+        fallback = {}
+        if self.model in FALLBACK_MODELS:
+            # If Claude declines the request, the API retries it on another
+            # model inside the same call.
+            fallback = {
+                "betas": ["server-side-fallback-2026-07-01"],
+                "fallbacks": "default",
+            }
         return self._client.beta.messages.create(
             model=self.model,
             max_tokens=16000,
@@ -58,10 +84,7 @@ class ClaudeExtractor:
                 "effort": "medium",
                 "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA},
             },
-            # If Claude declines the request, the API retries it on another
-            # model inside the same call.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+            **fallback,
         )
 
 
@@ -126,6 +149,16 @@ def _parse_response(response) -> ExtractedDocument:
         return ExtractedDocument.model_validate_json(text)
     except ValidationError as exc:
         raise InvalidOutputError("The JSON does not match the schema") from exc
+
+
+def _usage(usage) -> Usage:
+    """Copy the token counts of the response (the cache fields may be None)."""
+    return Usage(
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cache_read_input_tokens=usage.cache_read_input_tokens or 0,
+        cache_creation_input_tokens=usage.cache_creation_input_tokens or 0,
+    )
 
 
 def create_claude_extractor(settings: Settings) -> ClaudeExtractor:

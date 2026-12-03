@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 def _extract(args: argparse.Namespace) -> int:
     extractor = create_claude_extractor(get_settings())
     try:
-        document = extractor.extract(Path(args.path))
+        document = extractor.extract(Path(args.path)).document
     except ExtractionError as exc:
         print(f"Extraction failed: {exc}", file=sys.stderr)
         return 1

@@ -27,6 +27,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from invoice_extractor.domain.models import ExtractedDocument
+from invoice_extractor.extraction.base import Extraction
 from invoice_extractor.messaging.topology import Topology
 from invoice_extractor.storage import LocalFileStorage
 
@@ -104,11 +105,11 @@ class FakeExtractor:
         self.error: Exception | None = None
         self.calls: list[Path] = []
 
-    def extract(self, path: Path) -> ExtractedDocument:
+    def extract(self, path: Path) -> Extraction:
         self.calls.append(path)
         if self.error is not None:
             raise self.error
-        return self.result
+        return Extraction(document=self.result, model=self.model)
 
 
 @pytest.fixture

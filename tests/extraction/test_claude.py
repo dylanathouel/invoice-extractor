@@ -11,8 +11,13 @@ from pydantic import ValidationError
 
 from invoice_extractor.config import Settings
 from invoice_extractor.domain.models import DocumentType, ExtractedDocument
-from invoice_extractor.extraction.base import ExtractionError, InvalidOutputError
+from invoice_extractor.extraction.base import (
+    ExtractionError,
+    InvalidOutputError,
+    Usage,
+)
 from invoice_extractor.extraction.claude import (
+    FALLBACK_MODELS,
     OUTPUT_SCHEMA,
     ClaudeExtractor,
     _document_block,
@@ -23,12 +28,22 @@ from invoice_extractor.extraction.claude import (
 # --- Fakes -------------------------------------------------------------------
 
 
-def fake_response(text: str | None, stop_reason: str = "end_turn") -> SimpleNamespace:
-    """An object shaped like the API response: .stop_reason and .content."""
+def fake_response(
+    text: str | None, stop_reason: str = "end_turn", model: str = "test-model"
+) -> SimpleNamespace:
+    """An object shaped like the API response: .stop_reason, .content, .usage."""
     content = [SimpleNamespace(type="thinking", thinking="")]  # ignored block
     if text is not None:
         content.append(SimpleNamespace(type="text", text=text))
-    return SimpleNamespace(stop_reason=stop_reason, content=content)
+    usage = SimpleNamespace(
+        input_tokens=1500,
+        output_tokens=400,
+        cache_read_input_tokens=None,  # the API sends null when unused
+        cache_creation_input_tokens=0,
+    )
+    return SimpleNamespace(
+        stop_reason=stop_reason, content=content, model=model, usage=usage
+    )
 
 
 class FakeMessages:
@@ -142,15 +157,48 @@ def test_extract_sends_the_document_and_returns_the_result(tmp_path, valid_paylo
     client = fake_client(fake_response(json.dumps(valid_payload)))
     extractor = ClaudeExtractor(client=client, model="test-model")
 
-    doc = extractor.extract(path)
+    extraction = extractor.extract(path)
 
-    assert doc.document_number == "2026-0042"
+    assert extraction.document.document_number == "2026-0042"
+    assert extraction.model == "test-model"
+    assert extraction.usage == Usage(input_tokens=1500, output_tokens=400)
     # What was sent to the API:
     [call] = client.beta.messages.calls  # exactly one call
     assert call["model"] == "test-model"
     assert call["output_config"]["format"]["schema"] == OUTPUT_SCHEMA
     first_block = call["messages"][0]["content"][0]
     assert first_block["type"] == "document"
+
+
+def test_the_model_that_answered_is_recorded(tmp_path, valid_payload):
+    """After a server-side fallback, another model wrote the answer."""
+    path = tmp_path / "invoice.png"
+    path.write_bytes(b"png")
+    response = fake_response(json.dumps(valid_payload), model="claude-opus-5")
+    extractor = ClaudeExtractor(client=fake_client(response), model="claude-opus-5-5")
+
+    assert extractor.extract(path).model == "claude-opus-5"
+
+
+@pytest.mark.parametrize(
+    ("model", "has_fallback"),
+    [
+        ("claude-opus-5-5", True),
+        ("claude-sonnet-5-5", True),
+        ("claude-haiku-5-5", False),
+    ],
+)
+def test_fallback_is_only_sent_to_models_that_accept_it(
+    tmp_path, valid_payload, model, has_fallback
+):
+    path = tmp_path / "invoice.png"
+    path.write_bytes(b"png")
+    client = fake_client(fake_response(json.dumps(valid_payload)))
+
+    ClaudeExtractor(client=client, model=model).extract(path)
+
+    [call] = client.beta.messages.calls
+    assert ("fallbacks" in call) == has_fallback == (model in FALLBACK_MODELS)
 
 
 def api_error(error_class, status_code: int) -> anthropic.APIStatusError:

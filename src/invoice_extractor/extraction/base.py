@@ -1,5 +1,6 @@
 """The extraction contract shared by every LLM provider (ADR 0005)."""
 
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
@@ -39,6 +40,27 @@ class InvalidOutputError(ExtractionError):
     retryable = True
 
 
+@dataclass(frozen=True)
+class Usage:
+    """Tokens billed for one extraction: what the cost is computed from."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0  # includes thinking tokens
+    cache_read_input_tokens: int = 0
+    cache_creation_input_tokens: int = 0
+
+
+@dataclass(frozen=True)
+class Extraction:
+    """The result of one successful extraction, with what it cost."""
+
+    document: ExtractedDocument
+    # The model that actually answered. Usually the requested one, but a
+    # server-side fallback (ADR 0005) can hand the request to another model.
+    model: str
+    usage: Usage = field(default_factory=Usage)
+
+
 class Extractor(Protocol):
     """Anything that can turn a document file into an ExtractedDocument."""
 
@@ -46,4 +68,4 @@ class Extractor(Protocol):
     # to compare models in phase 4.
     model: str
 
-    def extract(self, path: Path) -> ExtractedDocument: ...
+    def extract(self, path: Path) -> Extraction: ...

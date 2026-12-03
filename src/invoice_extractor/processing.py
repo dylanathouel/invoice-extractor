@@ -43,7 +43,7 @@ def process_document(
     # database connection while waiting for the LLM would exhaust the pool.
     try:
         with storage.local_path(storage_key) as path:
-            extracted = extractor.extract(path)
+            extraction = extractor.extract(path)
     except ExtractionError as exc:
         if exc.retryable:
             raise
@@ -53,13 +53,14 @@ def process_document(
     # Any other exception propagates: temporary until proven otherwise.
 
     # Step 3: business validation (ADR 0001, level 2) and save the result.
+    extracted = extraction.document
     issues = validate_business(extracted)
     status = DocumentStatus.NEEDS_REVIEW if issues else DocumentStatus.COMPLETED
     with session_factory.begin() as session:
         document = repository.get_document_for_processing(session, document_id)
         document.extracted_data = extracted.model_dump(mode="json")
         document.issues = [issue.model_dump(mode="json") for issue in issues]
-        document.model = extractor.model
+        document.model = extraction.model  # the model that answered
         document.error_message = None
         document.status = status
     return status
