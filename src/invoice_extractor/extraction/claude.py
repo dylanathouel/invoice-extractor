@@ -8,17 +8,8 @@ from pydantic import ValidationError
 
 from invoice_extractor.config import Settings
 from invoice_extractor.domain.models import ExtractedDocument
-from invoice_extractor.extraction.base import ExtractionError
+from invoice_extractor.extraction.base import MEDIA_TYPES, ExtractionError
 from invoice_extractor.extraction.prompt import SYSTEM_PROMPT, USER_INSTRUCTION
-
-# File extension -> media type accepted by the API.
-MEDIA_TYPES = {
-    ".pdf": "application/pdf",
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".webp": "image/webp",
-}
 
 # The JSON Schema of our model, adapted to what the API accepts.
 # Computed once, when the module is imported.
@@ -124,5 +115,7 @@ def _parse_response(response) -> ExtractedDocument:
 
 def create_claude_extractor(settings: Settings) -> ClaudeExtractor:
     """Build a ClaudeExtractor from the application settings."""
+    if settings.anthropic_api_key is None:
+        raise ExtractionError("ANTHROPIC_API_KEY is not set (see .env.example)")
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key.get_secret_value())
     return ClaudeExtractor(client=client, model=settings.extraction_model)

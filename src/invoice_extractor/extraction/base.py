@@ -5,6 +5,16 @@ from typing import Protocol
 
 from invoice_extractor.domain.models import ExtractedDocument
 
+# Supported file extension -> media type. Shared by the API (upload check)
+# and the extractors (content block type).
+MEDIA_TYPES = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
+
 
 class ExtractionError(Exception):
     """The LLM output could not be turned into an ExtractedDocument.

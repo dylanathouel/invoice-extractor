@@ -1,0 +1,23 @@
+# Local development services. Start with: docker compose up -d
+services:
+  db:
+    image: postgres:17  # multi-arch image: runs natively on Apple Silicon (arm64)
+    environment:
+      POSTGRES_USER: invoice
+      # Local development only. Real secrets never go in this file.
+      POSTGRES_PASSWORD: invoice
+      POSTGRES_DB: invoice
+    ports:
+      - "5434:5432"  # 5432 and 5433 are often taken on a dev machine
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Scripts in this folder run once, when the data volume is first created.
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invoice -d invoice"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:

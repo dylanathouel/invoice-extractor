@@ -24,7 +24,12 @@ Tick `[x]` when a step is done. Add short notes (date, ADR link) when useful.
   - [x] `Extractor` protocol + `ClaudeExtractor` (structured output)
   - [x] Tests with a fake client (no API call)
   - [x] Real run on fictitious invoices (`samples/`, CLI `invoice-extractor extract`)
-- [ ] (c) PostgreSQL with Docker + SQLAlchemy + Alembic migrations
+- [x] (c) PostgreSQL with Docker + SQLAlchemy + Alembic migrations
+  - [x] `docker-compose.yml` (Postgres 17, port 5434, `invoice` + `invoice_test` databases)
+  - [x] ORM models `Tenant`, `Document` ([ADR 0006](adr/0006-database-schema.md))
+  - [x] First Alembic migration
+  - [x] Repository with tenant filter + hashed API keys ([ADR 0007](adr/0007-multi-tenant-isolation.md))
+  - [x] Repository tests on a real Postgres (rolled-back transaction per test)
 - [ ] (d) FastAPI endpoints + file storage
 
 ## Phase 2 — Async

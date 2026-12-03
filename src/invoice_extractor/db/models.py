@@ -1,0 +1,77 @@
+"""ORM models: how documents and tenants are stored in PostgreSQL (ADR 0006, 0007)."""
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Enum, ForeignKey, Index, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from invoice_extractor.db.base import Base
+from invoice_extractor.domain.models import DocumentStatus
+
+
+class Tenant(Base):
+    """A client of the platform. Every document belongs to exactly one tenant."""
+
+    __tablename__ = "tenants"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    # SHA-256 of the API key. The key itself is shown once and never stored,
+    # so a database leak does not leak usable keys.
+    api_key_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    documents: Mapped[list["Document"]] = relationship(back_populates="tenant")
+
+
+class Document(Base):
+    """One uploaded file and the result of its extraction."""
+
+    __tablename__ = "documents"
+    __table_args__ = (
+        # Every query filters by tenant first (ADR 0007); list newest first.
+        Index("ix_documents_tenant_id_created_at", "tenant_id", "created_at"),
+        # Same file uploaded twice by a tenant: used for idempotency in phase 2.
+        Index("ix_documents_tenant_id_sha256", "tenant_id", "sha256"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"))
+
+    # The uploaded file
+    filename: Mapped[str] = mapped_column(String(255))  # as sent by the client
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int]
+    sha256: Mapped[str] = mapped_column(String(64))
+    storage_key: Mapped[str] = mapped_column(String(512))  # where the bytes are
+
+    # Processing state. Stored as a VARCHAR + CHECK, not a Postgres ENUM type:
+    # adding a status later is a simple migration (ADR 0006).
+    status: Mapped[DocumentStatus] = mapped_column(
+        Enum(
+            DocumentStatus,
+            native_enum=False,
+            create_constraint=True,
+            length=20,
+            values_callable=lambda enum: [member.value for member in enum],
+            name="document_status",
+        ),
+        default=DocumentStatus.PENDING,
+    )
+
+    # The result. JSONB: the shape is owned by the Pydantic models
+    # (ExtractedDocument, ValidationIssue), not duplicated in columns (ADR 0006).
+    extracted_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    issues: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(String(100))  # which LLM extracted it
+
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=func.now(), onupdate=func.now()
+    )
+
+    tenant: Mapped[Tenant] = relationship(back_populates="documents")

@@ -4,7 +4,22 @@ pytest loads this file automatically before the tests of this folder and
 its sub-folders. A test gets a fixture by naming it as a parameter.
 """
 
+import os
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session, sessionmaker
+
+ROOT = Path(__file__).resolve().parent.parent
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL",
+    "postgresql+psycopg://invoice:invoice@localhost:5434/invoice_test",
+)
 
 
 @pytest.fixture
@@ -31,3 +46,63 @@ def valid_payload() -> dict:
         "allocation_number": "123456789",  # required: subtotal above threshold
         "payment_method": "bank_transfer",
     }
+
+
+# --- Database fixtures -------------------------------------------------------
+# Tests that use them need Postgres: `docker compose up -d db`. Without it they
+# are skipped, so the unit tests still run anywhere.
+
+
+@pytest.fixture(scope="session")
+def db_engine() -> Iterator[Engine]:
+    """The test database, migrated to the latest schema once per test run.
+
+    Running the real Alembic migrations (not create_all) also tests them.
+    """
+    engine = create_engine(TEST_DATABASE_URL)
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except OperationalError:
+        pytest.skip("Postgres is not running: docker compose up -d db")
+
+    config = Config(str(ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", TEST_DATABASE_URL)
+    command.downgrade(config, "base")  # start clean even after a crashed run
+    command.upgrade(config, "head")
+    yield engine
+    command.downgrade(config, "base")
+    engine.dispose()
+
+
+@pytest.fixture
+def db_connection(db_engine: Engine) -> Iterator[Connection]:
+    """One connection per test, inside a transaction rolled back at the end.
+
+    Whatever a test writes disappears afterwards: tests stay independent and
+    the database never needs cleaning.
+    """
+    with db_engine.connect() as connection:
+        transaction = connection.begin()
+        yield connection
+        transaction.rollback()
+
+
+@pytest.fixture
+def session_factory(db_connection: Connection) -> sessionmaker[Session]:
+    """Sessions bound to the test connection.
+
+    create_savepoint: a session's commit() only releases a SAVEPOINT, so the
+    outer transaction can still be rolled back by db_connection.
+    """
+    return sessionmaker(
+        bind=db_connection,
+        join_transaction_mode="create_savepoint",
+        expire_on_commit=False,
+    )
+
+
+@pytest.fixture
+def db_session(session_factory: sessionmaker[Session]) -> Iterator[Session]:
+    with session_factory() as session:
+        yield session

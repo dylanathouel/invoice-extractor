@@ -36,6 +36,21 @@ class PaymentMethod(StrEnum):
     OTHER = "other"
 
 
+class DocumentStatus(StrEnum):
+    """Lifecycle of an uploaded document.
+
+    pending -> processing -> completed     (no business issue)
+                          -> needs_review  (business issues, ADR 0001)
+                          -> failed        (extraction failed, ADR 0001)
+    """
+
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    NEEDS_REVIEW = "needs_review"
+    FAILED = "failed"
+
+
 class ExtractedDocument(BaseModel):
     # extra="forbid": an unknown key means the LLM did not follow the schema.
     # frozen=True: an extraction result must not be changed after validation.
