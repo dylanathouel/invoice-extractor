@@ -10,11 +10,29 @@ with an LLM, asynchronously, with multi-tenant isolation. The project includes
 a public benchmark measuring the field-level accuracy of several LLMs on
 Hebrew documents.
 
-**Status:** phases 1-3 done: HTTP API, RabbitMQ queue and worker (retries,
+**Status:** phases 1-4 done: HTTP API, RabbitMQ queue and worker (retries,
 dead-letter queue, idempotency), LLM extraction, PostgreSQL, multi-tenant
-API keys, CI (lint, tests, Docker images). See
+API keys, CI (lint, tests, Docker images), evaluation harness and model
+benchmark. See
 [docs/PLAN.md](docs/PLAN.md) for the roadmap and [docs/adr/](docs/adr/) for
 architecture decisions.
+
+## Benchmark
+Field-level accuracy of Claude models on 30 fictitious Hebrew and English
+documents (clean, scanned, till receipts, traps). Full tables:
+[eval/RESULTS.md](eval/RESULTS.md); what the mistakes mean:
+[eval/ANALYSIS.md](eval/ANALYSIS.md).
+
+| Model | Field accuracy | Exact documents | Cost / document |
+|---|---|---|---|
+| Claude Opus 5.5 | 100.0% | 30/30 | $0.020 |
+| Claude Sonnet 5.5 | 100.0% | 30/30 | $0.010 |
+| Claude Haiku 5.5 | 99.5% | 28/30 | $0.0006 |
+
+```bash
+uv run invoice-extractor eval run --model claude-haiku-5-5 --max-cost 1   # paid
+uv run invoice-extractor eval compare eval/baselines/claude-haiku-5-5.json eval/runs/<run>.json
+```
 
 ## Stack
 Python (uv), FastAPI, Pydantic, PostgreSQL, SQLAlchemy, Alembic, Docker,

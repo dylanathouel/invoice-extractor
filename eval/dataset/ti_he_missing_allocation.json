@@ -1,0 +1,25 @@
+{
+  "file": "ti_he_missing_allocation.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "trap_absent_value"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "2026-0142",
+    "issue_date": "2026-11-02",
+    "issuer_name": "שקד מערכות דמו בע\"מ",
+    "issuer_vat_number": "515555555",
+    "customer_name": "בטא ייעוץ דמו בע\"מ",
+    "customer_vat_number": "514321983",
+    "subtotal": "8000.00",
+    "vat_rate": "0.18",
+    "vat_amount": "1440.00",
+    "total": "9440.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

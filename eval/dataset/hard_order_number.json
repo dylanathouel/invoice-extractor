@@ -1,0 +1,26 @@
+{
+  "file": "hard_order_number.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "hard",
+    "distractor"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "2026-0207",
+    "issue_date": "2026-11-09",
+    "issuer_name": "שקד מערכות דמו בע\"מ",
+    "issuer_vat_number": "515555555",
+    "customer_name": "דלתא סחר דמו בע\"מ",
+    "customer_vat_number": "512908773",
+    "subtotal": "3900.00",
+    "vat_rate": "0.18",
+    "vat_amount": "702.00",
+    "total": "4602.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

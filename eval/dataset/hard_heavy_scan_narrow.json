@@ -1,0 +1,27 @@
+{
+  "file": "hard_heavy_scan_narrow.jpg",
+  "tags": [
+    "hebrew",
+    "tax_invoice_receipt",
+    "hard",
+    "narrow",
+    "scan"
+  ],
+  "expected": {
+    "document_type": "tax_invoice_receipt",
+    "document_number": "000968",
+    "issue_date": "2026-09-16",
+    "issuer_name": "קפה דמו בע\"מ",
+    "issuer_vat_number": "516021177",
+    "customer_name": null,
+    "customer_vat_number": null,
+    "subtotal": "85.59",
+    "vat_rate": "0.18",
+    "vat_amount": "15.41",
+    "total": "101.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": "credit_card"
+  },
+  "also_accepted": {}
+}

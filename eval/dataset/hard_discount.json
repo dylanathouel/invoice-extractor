@@ -1,0 +1,26 @@
+{
+  "file": "hard_discount.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "hard",
+    "table"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "INV-30501",
+    "issue_date": "2026-10-19",
+    "issuer_name": "אורן הנדסה דמו בע\"מ",
+    "issuer_vat_number": "513884205",
+    "customer_name": "בטא ייעוץ דמו בע\"מ",
+    "customer_vat_number": "514321983",
+    "subtotal": "6480.00",
+    "vat_rate": "0.18",
+    "vat_amount": "1166.40",
+    "total": "7646.40",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

@@ -1,0 +1,1557 @@
+{
+  "model": "claude-opus-5-5",
+  "dataset": "eval/dataset",
+  "prompt_version": "a049e1ce7bda",
+  "started_at": "2026-12-03T11:10:32+00:00",
+  "stopped_by_budget": false,
+  "cases": [
+    {
+      "id": "hard_discount",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "hard",
+        "table"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "INV-30501",
+        "issue_date": "2026-10-19",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "6480.00",
+        "vat_rate": "0.18",
+        "vat_amount": "1166.40",
+        "total": "7646.40",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "INV-30501",
+        "issue_date": "2026-10-19",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "6480",
+        "vat_rate": "0.18",
+        "vat_amount": "1166.4",
+        "total": "7646.4",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.978,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 183,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022524"
+    },
+    {
+      "id": "hard_due_date",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "hard",
+        "distractor"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0201",
+        "issue_date": "2026-11-03",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "6200.00",
+        "vat_rate": "0.18",
+        "vat_amount": "1116.00",
+        "total": "7316.00",
+        "currency": "ILS",
+        "allocation_number": "377120984",
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0201",
+        "issue_date": "2026-11-03",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "6200",
+        "vat_rate": "0.18",
+        "vat_amount": "1116",
+        "total": "7316",
+        "currency": "ILS",
+        "allocation_number": "377120984",
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 3.455,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 185,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022564"
+    },
+    {
+      "id": "hard_heavy_scan_narrow",
+      "tags": [
+        "hebrew",
+        "tax_invoice_receipt",
+        "hard",
+        "narrow",
+        "scan"
+      ],
+      "expected": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "000968",
+        "issue_date": "2026-09-16",
+        "issuer_name": "קפה דמו בע\"מ",
+        "issuer_vat_number": "516021177",
+        "customer_name": null,
+        "customer_vat_number": null,
+        "subtotal": "85.59",
+        "vat_rate": "0.18",
+        "vat_amount": "15.41",
+        "total": "101.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "credit_card"
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "000968",
+        "issue_date": "2026-09-16",
+        "issuer_name": "קפה דמו בע\"מ",
+        "issuer_vat_number": "516021177",
+        "customer_name": null,
+        "customer_vat_number": null,
+        "subtotal": "85.59",
+        "vat_rate": "0.18",
+        "vat_amount": "15.41",
+        "total": "101",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "credit_card"
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 3.294,
+      "usage": {
+        "input_tokens": 2071,
+        "output_tokens": 162,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.011524"
+    },
+    {
+      "id": "hard_heavy_scan_table",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "hard",
+        "table",
+        "scan"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "INV-30588",
+        "issue_date": "2026-08-27",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "דלתא סחר דמו בע\"מ",
+        "customer_vat_number": "512908773",
+        "subtotal": "7800.00",
+        "vat_rate": "0.18",
+        "vat_amount": "1404.00",
+        "total": "9204.00",
+        "currency": "ILS",
+        "allocation_number": "268013957",
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "INV-30588",
+        "issue_date": "2026-08-27",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "דלתא סחר דמו בע\"מ",
+        "customer_vat_number": "512908773",
+        "subtotal": "7800",
+        "vat_rate": "0.18",
+        "vat_amount": "1404",
+        "total": "9204",
+        "currency": "ILS",
+        "allocation_number": "268013957",
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.977,
+      "usage": {
+        "input_tokens": 2375,
+        "output_tokens": 183,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.01316"
+    },
+    {
+      "id": "hard_order_number",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "hard",
+        "distractor"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0207",
+        "issue_date": "2026-11-09",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "דלתא סחר דמו בע\"מ",
+        "customer_vat_number": "512908773",
+        "subtotal": "3900.00",
+        "vat_rate": "0.18",
+        "vat_amount": "702.00",
+        "total": "4602.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0207",
+        "issue_date": "2026-11-09",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "דלתא סחר דמו בע\"מ",
+        "customer_vat_number": "512908773",
+        "subtotal": "3900",
+        "vat_rate": "0.18",
+        "vat_amount": "702",
+        "total": "4602",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.68,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 179,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022444"
+    },
+    {
+      "id": "hard_rounding",
+      "tags": [
+        "hebrew",
+        "tax_invoice_receipt",
+        "hard",
+        "narrow"
+      ],
+      "expected": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "000961",
+        "issue_date": "2026-12-02",
+        "issuer_name": "קפה דמו בע\"מ",
+        "issuer_vat_number": "516021177",
+        "customer_name": null,
+        "customer_vat_number": null,
+        "subtotal": "74.57",
+        "vat_rate": "0.18",
+        "vat_amount": "13.42",
+        "total": "88.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "cash"
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "000961",
+        "issue_date": "2026-12-02",
+        "issuer_name": "קפה דמו בע\"מ",
+        "issuer_vat_number": "516021177",
+        "customer_name": null,
+        "customer_vat_number": null,
+        "subtotal": "74.57",
+        "vat_rate": "0.18",
+        "vat_amount": "13.42",
+        "total": "88",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "cash"
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.316,
+      "usage": {
+        "input_tokens": 2962,
+        "output_tokens": 160,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.015048"
+    },
+    {
+      "id": "hard_usd_with_ils",
+      "tags": [
+        "english",
+        "tax_invoice",
+        "hard",
+        "foreign_currency",
+        "distractor"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "SDS-2026-102",
+        "issue_date": "2026-11-24",
+        "issuer_name": "Shaked Demo Systems Ltd",
+        "issuer_vat_number": "515555555",
+        "customer_name": "Delta Demo Trading Ltd",
+        "customer_vat_number": "512908773",
+        "subtotal": "6400.00",
+        "vat_rate": "0.18",
+        "vat_amount": "1152.00",
+        "total": "7552.00",
+        "currency": "USD",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "SDS-2026-102",
+        "issue_date": "2026-11-24",
+        "issuer_name": "Shaked Demo Systems Ltd",
+        "issuer_vat_number": "515555555",
+        "customer_name": "Delta Demo Trading Ltd",
+        "customer_vat_number": "512908773",
+        "subtotal": "6400",
+        "vat_rate": "0.18",
+        "vat_amount": "1152",
+        "total": "7552",
+        "currency": "USD",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.358,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 177,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022404"
+    },
+    {
+      "id": "hard_vat_included",
+      "tags": [
+        "hebrew",
+        "tax_invoice_receipt",
+        "hard",
+        "narrow",
+        "trap_absent_value"
+      ],
+      "expected": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "000955",
+        "issue_date": "2026-12-01",
+        "issuer_name": "קפה דמו בע\"מ",
+        "issuer_vat_number": "516021177",
+        "customer_name": null,
+        "customer_vat_number": null,
+        "subtotal": null,
+        "vat_rate": "0.18",
+        "vat_amount": "14.95",
+        "total": "98.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "credit_card"
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "000955",
+        "issue_date": "2026-12-01",
+        "issuer_name": "קפה דמו בע\"מ",
+        "issuer_vat_number": "516021177",
+        "customer_name": null,
+        "customer_vat_number": null,
+        "subtotal": null,
+        "vat_rate": "0.18",
+        "vat_amount": "14.95",
+        "total": "98",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "credit_card"
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.474,
+      "usage": {
+        "input_tokens": 2962,
+        "output_tokens": 160,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.015048"
+    },
+    {
+      "id": "r_he_cheque",
+      "tags": [
+        "hebrew",
+        "receipt"
+      ],
+      "expected": {
+        "document_type": "receipt",
+        "document_number": "1051",
+        "issue_date": "2026-04-02",
+        "issuer_name": "יעל כהן צילום דמו",
+        "issuer_vat_number": "034785121",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": null,
+        "vat_rate": null,
+        "vat_amount": null,
+        "total": "2360.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "cheque"
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "receipt",
+        "document_number": "1051",
+        "issue_date": "2026-04-02",
+        "issuer_name": "יעל כהן צילום דמו",
+        "issuer_vat_number": "034785121",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": null,
+        "vat_rate": null,
+        "vat_amount": null,
+        "total": "2360",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "cheque"
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.99,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 168,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022224"
+    },
+    {
+      "id": "r_he_exempt_cash",
+      "tags": [
+        "hebrew",
+        "receipt",
+        "exempt_dealer"
+      ],
+      "expected": {
+        "document_type": "receipt",
+        "document_number": "1043",
+        "issue_date": "2026-02-11",
+        "issuer_name": "יעל כהן צילום דמו",
+        "issuer_vat_number": "034785121",
+        "customer_name": "דנה לוי",
+        "customer_vat_number": null,
+        "subtotal": null,
+        "vat_rate": null,
+        "vat_amount": null,
+        "total": "900.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "cash"
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "receipt",
+        "document_number": "1043",
+        "issue_date": "2026-02-11",
+        "issuer_name": "יעל כהן צילום דמו",
+        "issuer_vat_number": "034785121",
+        "customer_name": "דנה לוי",
+        "customer_vat_number": null,
+        "subtotal": null,
+        "vat_rate": null,
+        "vat_amount": null,
+        "total": "900",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "cash"
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 1.903,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 152,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.021904"
+    },
+    {
+      "id": "r_narrow_credit",
+      "tags": [
+        "hebrew",
+        "receipt",
+        "narrow"
+      ],
+      "expected": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "000873",
+        "issue_date": "2026-09-04",
+        "issuer_name": "קפה דמו בע\"מ",
+        "issuer_vat_number": "516021177",
+        "customer_name": null,
+        "customer_vat_number": null,
+        "subtotal": "40.67",
+        "vat_rate": "0.18",
+        "vat_amount": "7.32",
+        "total": "47.99",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "credit_card"
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "000873",
+        "issue_date": "2026-09-04",
+        "issuer_name": "קפה דמו בע\"מ",
+        "issuer_vat_number": "516021177",
+        "customer_name": null,
+        "customer_vat_number": null,
+        "subtotal": "40.67",
+        "vat_rate": "0.18",
+        "vat_amount": "7.32",
+        "total": "47.99",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "credit_card"
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 3.112,
+      "usage": {
+        "input_tokens": 2962,
+        "output_tokens": 162,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.015088"
+    },
+    {
+      "id": "ti_bilingual",
+      "tags": [
+        "bilingual",
+        "tax_invoice"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0161",
+        "issue_date": "2026-10-01",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "6000.00",
+        "vat_rate": "0.18",
+        "vat_amount": "1080.00",
+        "total": "7080.00",
+        "currency": "ILS",
+        "allocation_number": "311902846",
+        "payment_method": null
+      },
+      "also_accepted": {
+        "issuer_name": [
+          "Shaked Demo Systems Ltd"
+        ],
+        "customer_name": [
+          "Beta Demo Consulting Ltd"
+        ]
+      },
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0161",
+        "issue_date": "2026-10-01",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "6000",
+        "vat_rate": "0.18",
+        "vat_amount": "1080",
+        "total": "7080",
+        "currency": "ILS",
+        "allocation_number": "311902846",
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.918,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 184,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022544"
+    },
+    {
+      "id": "ti_en_eur_private",
+      "tags": [
+        "english",
+        "tax_invoice",
+        "foreign_currency",
+        "b2c"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "OE-1189",
+        "issue_date": "2025-12-01",
+        "issuer_name": "Oren Demo Engineering Ltd",
+        "issuer_vat_number": "513884205",
+        "customer_name": "Dana Levi",
+        "customer_vat_number": null,
+        "subtotal": "640.00",
+        "vat_rate": "0.18",
+        "vat_amount": "115.20",
+        "total": "755.20",
+        "currency": "EUR",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "OE-1189",
+        "issue_date": "2025-12-01",
+        "issuer_name": "Oren Demo Engineering Ltd",
+        "issuer_vat_number": "513884205",
+        "customer_name": "Dana Levi",
+        "customer_vat_number": null,
+        "subtotal": "640",
+        "vat_rate": "0.18",
+        "vat_amount": "115.2",
+        "total": "755.2",
+        "currency": "EUR",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.644,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 163,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022124"
+    },
+    {
+      "id": "ti_en_usd",
+      "tags": [
+        "english",
+        "tax_invoice",
+        "foreign_currency"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "SDS-2026-077",
+        "issue_date": "2026-06-18",
+        "issuer_name": "Shaked Demo Systems Ltd",
+        "issuer_vat_number": "515555555",
+        "customer_name": "Delta Demo Trading Ltd",
+        "customer_vat_number": "512908773",
+        "subtotal": "4770.00",
+        "vat_rate": "0.18",
+        "vat_amount": "858.60",
+        "total": "5628.60",
+        "currency": "USD",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "SDS-2026-077",
+        "issue_date": "2026-06-18",
+        "issuer_name": "Shaked Demo Systems Ltd",
+        "issuer_vat_number": "515555555",
+        "customer_name": "Delta Demo Trading Ltd",
+        "customer_vat_number": "512908773",
+        "subtotal": "4770",
+        "vat_rate": "0.18",
+        "vat_amount": "858.6",
+        "total": "5628.6",
+        "currency": "USD",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.658,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 176,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022384"
+    },
+    {
+      "id": "ti_he_2024_vat17",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "old_rate"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2024-0981",
+        "issue_date": "2024-11-03",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "8400.00",
+        "vat_rate": "0.17",
+        "vat_amount": "1428.00",
+        "total": "9828.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2024-0981",
+        "issue_date": "2024-11-03",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "8400",
+        "vat_rate": "0.17",
+        "vat_amount": "1428",
+        "total": "9828",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.895,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 183,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022524"
+    },
+    {
+      "id": "ti_he_bad_vat_number",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "trap_printed_error"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0177",
+        "issue_date": "2026-10-27",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555556",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "1800.00",
+        "vat_rate": "0.18",
+        "vat_amount": "324.00",
+        "total": "2124.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0177",
+        "issue_date": "2026-10-27",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555556",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "1800",
+        "vat_rate": "0.18",
+        "vat_amount": "324",
+        "total": "2124",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.943,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 181,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022484"
+    },
+    {
+      "id": "ti_he_clean",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "clean"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0137",
+        "issue_date": "2026-10-15",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "12000.00",
+        "vat_rate": "0.18",
+        "vat_amount": "2160.00",
+        "total": "14160.00",
+        "currency": "ILS",
+        "allocation_number": "104857395",
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0137",
+        "issue_date": "2026-10-15",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "12000",
+        "vat_rate": "0.18",
+        "vat_amount": "2160",
+        "total": "14160",
+        "currency": "ILS",
+        "allocation_number": "104857395",
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.671,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 184,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022544"
+    },
+    {
+      "id": "ti_he_hyphen_vat",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "vat_number_format"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0181",
+        "issue_date": "2026-11-20",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "דלתא סחר דמו בע\"מ",
+        "customer_vat_number": "512908773",
+        "subtotal": "4300.00",
+        "vat_rate": "0.18",
+        "vat_amount": "774.00",
+        "total": "5074.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0181",
+        "issue_date": "2026-11-20",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "דלתא סחר דמו בע\"מ",
+        "customer_vat_number": "512908773",
+        "subtotal": "4300",
+        "vat_rate": "0.18",
+        "vat_amount": "774",
+        "total": "5074",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.758,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 180,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022464"
+    },
+    {
+      "id": "ti_he_missing_allocation",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "trap_absent_value"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0142",
+        "issue_date": "2026-11-02",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "8000.00",
+        "vat_rate": "0.18",
+        "vat_amount": "1440.00",
+        "total": "9440.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0142",
+        "issue_date": "2026-11-02",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "8000",
+        "vat_rate": "0.18",
+        "vat_amount": "1440",
+        "total": "9440",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.614,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 182,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022504"
+    },
+    {
+      "id": "ti_he_private_customer",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "b2c"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0155",
+        "issue_date": "2026-08-09",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "דנה לוי",
+        "customer_vat_number": null,
+        "subtotal": "750.00",
+        "vat_rate": "0.18",
+        "vat_amount": "135.00",
+        "total": "885.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0155",
+        "issue_date": "2026-08-09",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "דנה לוי",
+        "customer_vat_number": null,
+        "subtotal": "750",
+        "vat_rate": "0.18",
+        "vat_amount": "135",
+        "total": "885",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.495,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 165,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022164"
+    },
+    {
+      "id": "ti_he_scan",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "scan"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0170",
+        "issue_date": "2026-11-12",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "9800.00",
+        "vat_rate": "0.18",
+        "vat_amount": "1764.00",
+        "total": "11564.00",
+        "currency": "ILS",
+        "allocation_number": "405118273",
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0170",
+        "issue_date": "2026-11-12",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "9800",
+        "vat_rate": "0.18",
+        "vat_amount": "1764",
+        "total": "11564",
+        "currency": "ILS",
+        "allocation_number": "405118273",
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.437,
+      "usage": {
+        "input_tokens": 3513,
+        "output_tokens": 184,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.017732"
+    },
+    {
+      "id": "ti_he_short_date",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "date_format"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0099",
+        "issue_date": "2026-03-05",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "2100.00",
+        "vat_rate": "0.18",
+        "vat_amount": "378.00",
+        "total": "2478.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0099",
+        "issue_date": "2026-03-05",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "2100",
+        "vat_rate": "0.18",
+        "vat_amount": "378",
+        "total": "2478",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 3.057,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 182,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022504"
+    },
+    {
+      "id": "ti_he_table_items",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "table"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "INV-30412",
+        "issue_date": "2026-09-30",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "דלתא סחר דמו בע\"מ",
+        "customer_vat_number": "512908773",
+        "subtotal": "7660.00",
+        "vat_rate": "0.18",
+        "vat_amount": "1378.80",
+        "total": "9038.80",
+        "currency": "ILS",
+        "allocation_number": "208376154",
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "INV-30412",
+        "issue_date": "2026-09-30",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "דלתא סחר דמו בע\"מ",
+        "customer_vat_number": "512908773",
+        "subtotal": "7660",
+        "vat_rate": "0.18",
+        "vat_amount": "1378.8",
+        "total": "9038.8",
+        "currency": "ILS",
+        "allocation_number": "208376154",
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.598,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 183,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022524"
+    },
+    {
+      "id": "ti_he_table_scan",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "table",
+        "scan"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "INV-30455",
+        "issue_date": "2026-03-14",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "10200.00",
+        "vat_rate": "0.18",
+        "vat_amount": "1836.00",
+        "total": "12036.00",
+        "currency": "ILS",
+        "allocation_number": "187364920",
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "INV-30455",
+        "issue_date": "2026-03-14",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "10200",
+        "vat_rate": "0.18",
+        "vat_amount": "1836",
+        "total": "12036",
+        "currency": "ILS",
+        "allocation_number": "187364920",
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.967,
+      "usage": {
+        "input_tokens": 3513,
+        "output_tokens": 185,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.017752"
+    },
+    {
+      "id": "ti_he_whole_amounts",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "amount_format"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0190",
+        "issue_date": "2026-07-01",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "15000.00",
+        "vat_rate": "0.18",
+        "vat_amount": "2700.00",
+        "total": "17700.00",
+        "currency": "ILS",
+        "allocation_number": "290571836",
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0190",
+        "issue_date": "2026-07-01",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "בטא ייעוץ דמו בע\"מ",
+        "customer_vat_number": "514321983",
+        "subtotal": "15000",
+        "vat_rate": "0.18",
+        "vat_amount": "2700",
+        "total": "17700",
+        "currency": "ILS",
+        "allocation_number": "290571836",
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.727,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 178,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022424"
+    },
+    {
+      "id": "ti_he_wrong_vat_amount",
+      "tags": [
+        "hebrew",
+        "tax_invoice",
+        "trap_printed_error"
+      ],
+      "expected": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0150",
+        "issue_date": "2026-07-21",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "דלתא סחר דמו בע\"מ",
+        "customer_vat_number": "512908773",
+        "subtotal": "3500.00",
+        "vat_rate": "0.18",
+        "vat_amount": "665.00",
+        "total": "4165.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice",
+        "document_number": "2026-0150",
+        "issue_date": "2026-07-21",
+        "issuer_name": "אורן הנדסה דמו בע\"מ",
+        "issuer_vat_number": "513884205",
+        "customer_name": "דלתא סחר דמו בע\"מ",
+        "customer_vat_number": "512908773",
+        "subtotal": "3500",
+        "vat_rate": "0.18",
+        "vat_amount": "665",
+        "total": "4165",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": null
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 3.101,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 231,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.023484"
+    },
+    {
+      "id": "tir_en_bank_transfer",
+      "tags": [
+        "english",
+        "tax_invoice_receipt"
+      ],
+      "expected": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "R-5521",
+        "issue_date": "2025-04-17",
+        "issuer_name": "Oren Demo Engineering Ltd",
+        "issuer_vat_number": "513884205",
+        "customer_name": "Delta Demo Trading Ltd",
+        "customer_vat_number": "512908773",
+        "subtotal": "2800.00",
+        "vat_rate": "0.18",
+        "vat_amount": "504.00",
+        "total": "3304.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "bank_transfer"
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "R-5521",
+        "issue_date": "2025-04-17",
+        "issuer_name": "Oren Demo Engineering Ltd",
+        "issuer_vat_number": "513884205",
+        "customer_name": "Delta Demo Trading Ltd",
+        "customer_vat_number": "512908773",
+        "subtotal": "2800",
+        "vat_rate": "0.18",
+        "vat_amount": "504",
+        "total": "3304",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "bank_transfer"
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.853,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 184,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022544"
+    },
+    {
+      "id": "tir_he_bit",
+      "tags": [
+        "hebrew",
+        "tax_invoice_receipt",
+        "payment_other"
+      ],
+      "expected": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "70045",
+        "issue_date": "2026-06-22",
+        "issuer_name": "יעל כהן צילום דמו",
+        "issuer_vat_number": "034785121",
+        "customer_name": "דנה לוי",
+        "customer_vat_number": null,
+        "subtotal": "1500.00",
+        "vat_rate": "0.18",
+        "vat_amount": "270.00",
+        "total": "1770.00",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "other"
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "70045",
+        "issue_date": "2026-06-22",
+        "issuer_name": "יעל כהן צילום דמו",
+        "issuer_vat_number": "034785121",
+        "customer_name": "דנה לוי",
+        "customer_vat_number": null,
+        "subtotal": "1500",
+        "vat_rate": "0.18",
+        "vat_amount": "270",
+        "total": "1770",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "other"
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 3.562,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 206,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022984"
+    },
+    {
+      "id": "tir_he_credit_card",
+      "tags": [
+        "hebrew",
+        "tax_invoice_receipt"
+      ],
+      "expected": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "70021",
+        "issue_date": "2026-05-06",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "דנה לוי",
+        "customer_vat_number": null,
+        "subtotal": "420.00",
+        "vat_rate": "0.18",
+        "vat_amount": "75.60",
+        "total": "495.60",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "credit_card"
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "70021",
+        "issue_date": "2026-05-06",
+        "issuer_name": "שקד מערכות דמו בע\"מ",
+        "issuer_vat_number": "515555555",
+        "customer_name": "דנה לוי",
+        "customer_vat_number": null,
+        "subtotal": "420",
+        "vat_rate": "0.18",
+        "vat_amount": "75.6",
+        "total": "495.6",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "credit_card"
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.588,
+      "usage": {
+        "input_tokens": 4716,
+        "output_tokens": 171,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.022284"
+    },
+    {
+      "id": "tir_narrow_scan",
+      "tags": [
+        "hebrew",
+        "tax_invoice_receipt",
+        "narrow",
+        "scan"
+      ],
+      "expected": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "000912",
+        "issue_date": "2026-11-28",
+        "issuer_name": "קפה דמו בע\"מ",
+        "issuer_vat_number": "516021177",
+        "customer_name": null,
+        "customer_vat_number": null,
+        "subtotal": "74.57",
+        "vat_rate": "0.18",
+        "vat_amount": "13.42",
+        "total": "87.99",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "cash"
+      },
+      "also_accepted": {},
+      "predicted": {
+        "document_type": "tax_invoice_receipt",
+        "document_number": "000912",
+        "issue_date": "2026-11-28",
+        "issuer_name": "קפה דמו בע\"מ",
+        "issuer_vat_number": "516021177",
+        "customer_name": null,
+        "customer_vat_number": null,
+        "subtotal": "74.57",
+        "vat_rate": "0.18",
+        "vat_amount": "13.42",
+        "total": "87.99",
+        "currency": "ILS",
+        "allocation_number": null,
+        "payment_method": "cash"
+      },
+      "error": null,
+      "model": "claude-opus-5-5",
+      "latency_s": 2.589,
+      "usage": {
+        "input_tokens": 2529,
+        "output_tokens": 160,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "cost_usd": "0.013316"
+    }
+  ]
+}

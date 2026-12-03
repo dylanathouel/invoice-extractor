@@ -4,6 +4,7 @@ uv run invoice-extractor extract samples/tax_invoice_clean.png
 uv run invoice-extractor create-tenant "Acme Ltd"
 uv run invoice-extractor worker
 uv run invoice-extractor dlq-replay
+uv run invoice-extractor eval run --model claude-haiku-5-5   (see evaluation/cli.py)
 """
 
 import argparse
@@ -21,6 +22,7 @@ from invoice_extractor.config import get_settings
 from invoice_extractor.db.repository import create_tenant
 from invoice_extractor.db.session import create_session_factory
 from invoice_extractor.domain.validation import validate_business
+from invoice_extractor.evaluation import cli as eval_cli
 from invoice_extractor.extraction.base import ExtractionError
 from invoice_extractor.extraction.claude import create_claude_extractor
 from invoice_extractor.messaging.replay import replay_dead_letters
@@ -143,6 +145,8 @@ def main() -> None:
         "dlq-replay", help="Send the dead-letter queue back for processing"
     )
     replay.set_defaults(handler=_dlq_replay)
+
+    eval_cli.add_commands(commands)
 
     args = parser.parse_args()
     sys.exit(args.handler(args))

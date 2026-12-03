@@ -1,0 +1,26 @@
+{
+  "file": "tir_narrow_scan.jpg",
+  "tags": [
+    "hebrew",
+    "tax_invoice_receipt",
+    "narrow",
+    "scan"
+  ],
+  "expected": {
+    "document_type": "tax_invoice_receipt",
+    "document_number": "000912",
+    "issue_date": "2026-11-28",
+    "issuer_name": "קפה דמו בע\"מ",
+    "issuer_vat_number": "516021177",
+    "customer_name": null,
+    "customer_vat_number": null,
+    "subtotal": "74.57",
+    "vat_rate": "0.18",
+    "vat_amount": "13.42",
+    "total": "87.99",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": "cash"
+  },
+  "also_accepted": {}
+}

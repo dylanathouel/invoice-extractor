@@ -1,0 +1,25 @@
+{
+  "file": "tir_he_bit.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice_receipt",
+    "payment_other"
+  ],
+  "expected": {
+    "document_type": "tax_invoice_receipt",
+    "document_number": "70045",
+    "issue_date": "2026-06-22",
+    "issuer_name": "יעל כהן צילום דמו",
+    "issuer_vat_number": "034785121",
+    "customer_name": "דנה לוי",
+    "customer_vat_number": null,
+    "subtotal": "1500.00",
+    "vat_rate": "0.18",
+    "vat_amount": "270.00",
+    "total": "1770.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": "other"
+  },
+  "also_accepted": {}
+}

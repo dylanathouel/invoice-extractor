@@ -1,0 +1,26 @@
+{
+  "file": "hard_rounding.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice_receipt",
+    "hard",
+    "narrow"
+  ],
+  "expected": {
+    "document_type": "tax_invoice_receipt",
+    "document_number": "000961",
+    "issue_date": "2026-12-02",
+    "issuer_name": "קפה דמו בע\"מ",
+    "issuer_vat_number": "516021177",
+    "customer_name": null,
+    "customer_vat_number": null,
+    "subtotal": "74.57",
+    "vat_rate": "0.18",
+    "vat_amount": "13.42",
+    "total": "88.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": "cash"
+  },
+  "also_accepted": {}
+}

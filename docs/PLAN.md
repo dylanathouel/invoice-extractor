@@ -54,11 +54,12 @@ Tick `[x]` when a step is done. Add short notes (date, ADR link) when useful.
 - [x] Build multi-arch images, publish to ghcr.io on main; Dependabot
 
 ## Phase 4 — Evaluation
-- [ ] Annotated dataset
-- [ ] Per-field accuracy
-- [ ] Regression checks
-- [ ] Model comparison (public benchmark)
-- [ ] Error analysis
+- [x] Annotated dataset: 30 synthetic documents, generated with their ground truth (`scripts/make_dataset.py`, [ADR 0014](adr/0014-evaluation-harness.md))
+- [x] Per-field accuracy: 4 kinds of mistakes, same-decision rate, Wilson interval (`evaluation/`)
+- [x] Cost per call: `Extraction(document, model, usage)` + dated price table (`pricing.py`)
+- [x] Regression checks: `eval compare` with tolerance, manual GitHub workflow `eval.yml`
+- [x] Model comparison: Opus / Sonnet / Haiku 5.5 (`eval/RESULTS.md`, ~$2.60 spent in total)
+- [x] Error analysis (`eval/ANALYSIS.md`); hard cases added after a ceiling effect
 
 ## Phase 5 — Agent and MCP
 - [ ] Agent for uncertain cases

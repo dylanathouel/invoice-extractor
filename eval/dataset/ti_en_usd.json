@@ -1,0 +1,25 @@
+{
+  "file": "ti_en_usd.png",
+  "tags": [
+    "english",
+    "tax_invoice",
+    "foreign_currency"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "SDS-2026-077",
+    "issue_date": "2026-06-18",
+    "issuer_name": "Shaked Demo Systems Ltd",
+    "issuer_vat_number": "515555555",
+    "customer_name": "Delta Demo Trading Ltd",
+    "customer_vat_number": "512908773",
+    "subtotal": "4770.00",
+    "vat_rate": "0.18",
+    "vat_amount": "858.60",
+    "total": "5628.60",
+    "currency": "USD",
+    "allocation_number": null,
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

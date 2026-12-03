@@ -1,0 +1,25 @@
+{
+  "file": "ti_he_2024_vat17.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "old_rate"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "2024-0981",
+    "issue_date": "2024-11-03",
+    "issuer_name": "אורן הנדסה דמו בע\"מ",
+    "issuer_vat_number": "513884205",
+    "customer_name": "בטא ייעוץ דמו בע\"מ",
+    "customer_vat_number": "514321983",
+    "subtotal": "8400.00",
+    "vat_rate": "0.17",
+    "vat_amount": "1428.00",
+    "total": "9828.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

@@ -1,0 +1,25 @@
+{
+  "file": "ti_he_table_items.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "table"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "INV-30412",
+    "issue_date": "2026-09-30",
+    "issuer_name": "אורן הנדסה דמו בע\"מ",
+    "issuer_vat_number": "513884205",
+    "customer_name": "דלתא סחר דמו בע\"מ",
+    "customer_vat_number": "512908773",
+    "subtotal": "7660.00",
+    "vat_rate": "0.18",
+    "vat_amount": "1378.80",
+    "total": "9038.80",
+    "currency": "ILS",
+    "allocation_number": "208376154",
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

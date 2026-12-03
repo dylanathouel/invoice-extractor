@@ -1,0 +1,25 @@
+{
+  "file": "r_he_exempt_cash.png",
+  "tags": [
+    "hebrew",
+    "receipt",
+    "exempt_dealer"
+  ],
+  "expected": {
+    "document_type": "receipt",
+    "document_number": "1043",
+    "issue_date": "2026-02-11",
+    "issuer_name": "יעל כהן צילום דמו",
+    "issuer_vat_number": "034785121",
+    "customer_name": "דנה לוי",
+    "customer_vat_number": null,
+    "subtotal": null,
+    "vat_rate": null,
+    "vat_amount": null,
+    "total": "900.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": "cash"
+  },
+  "also_accepted": {}
+}

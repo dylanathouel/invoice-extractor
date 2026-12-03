@@ -22,15 +22,36 @@ def _is_hebrew(word: str) -> bool:
     return any("֐" <= char <= "׿" for char in word)
 
 
+def _direction(word: str) -> str:
+    if _is_hebrew(word):
+        return "rtl"
+    if any(char.isalnum() for char in word):
+        return "ltr"
+    return "neutral"  # "/", "-": its own run, so it stays between its neighbours
+
+
 def rtl(text: str) -> str:
     """Prepare a right-to-left line for Pillow, which draws left to right.
 
-    Pillow without libraqm has no bidi support. Poor man's bidi: reverse the
-    word order, and reverse the letters of Hebrew words only, so numbers such
-    as "18%" keep their order.
+    Pillow without libraqm has no bidi support. Poor man's bidi: cut the line
+    into runs of Hebrew words and runs of Latin words or numbers, then
+    reverse the order of the runs. Inside a Hebrew run, words and letters
+    are reversed; a Latin run ("Company No.", "18%") keeps its order.
     """
-    words = text.split(" ")[::-1]
-    return " ".join(word[::-1] if _is_hebrew(word) else word for word in words)
+    runs: list[tuple[str, list[str]]] = []
+    for word in text.split(" "):
+        direction = _direction(word)
+        if runs and runs[-1][0] == direction != "neutral":
+            runs[-1][1].append(word)
+        else:
+            runs.append((direction, [word]))
+    parts = []
+    for direction, words in reversed(runs):
+        if direction == "rtl":
+            parts.append(" ".join(word[::-1] for word in reversed(words)))
+        else:
+            parts.append(" ".join(words))
+    return " ".join(parts)
 
 
 def draw_invoice(

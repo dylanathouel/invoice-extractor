@@ -1,0 +1,26 @@
+{
+  "file": "ti_en_eur_private.png",
+  "tags": [
+    "english",
+    "tax_invoice",
+    "foreign_currency",
+    "b2c"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "OE-1189",
+    "issue_date": "2025-12-01",
+    "issuer_name": "Oren Demo Engineering Ltd",
+    "issuer_vat_number": "513884205",
+    "customer_name": "Dana Levi",
+    "customer_vat_number": null,
+    "subtotal": "640.00",
+    "vat_rate": "0.18",
+    "vat_amount": "115.20",
+    "total": "755.20",
+    "currency": "EUR",
+    "allocation_number": null,
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

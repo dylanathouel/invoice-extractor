@@ -1,0 +1,25 @@
+{
+  "file": "ti_he_private_customer.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "b2c"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "2026-0155",
+    "issue_date": "2026-08-09",
+    "issuer_name": "שקד מערכות דמו בע\"מ",
+    "issuer_vat_number": "515555555",
+    "customer_name": "דנה לוי",
+    "customer_vat_number": null,
+    "subtotal": "750.00",
+    "vat_rate": "0.18",
+    "vat_amount": "135.00",
+    "total": "885.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

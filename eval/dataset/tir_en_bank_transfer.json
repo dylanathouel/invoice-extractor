@@ -1,0 +1,24 @@
+{
+  "file": "tir_en_bank_transfer.png",
+  "tags": [
+    "english",
+    "tax_invoice_receipt"
+  ],
+  "expected": {
+    "document_type": "tax_invoice_receipt",
+    "document_number": "R-5521",
+    "issue_date": "2025-04-17",
+    "issuer_name": "Oren Demo Engineering Ltd",
+    "issuer_vat_number": "513884205",
+    "customer_name": "Delta Demo Trading Ltd",
+    "customer_vat_number": "512908773",
+    "subtotal": "2800.00",
+    "vat_rate": "0.18",
+    "vat_amount": "504.00",
+    "total": "3304.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": "bank_transfer"
+  },
+  "also_accepted": {}
+}

@@ -1,0 +1,31 @@
+{
+  "file": "ti_bilingual.png",
+  "tags": [
+    "bilingual",
+    "tax_invoice"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "2026-0161",
+    "issue_date": "2026-10-01",
+    "issuer_name": "שקד מערכות דמו בע\"מ",
+    "issuer_vat_number": "515555555",
+    "customer_name": "בטא ייעוץ דמו בע\"מ",
+    "customer_vat_number": "514321983",
+    "subtotal": "6000.00",
+    "vat_rate": "0.18",
+    "vat_amount": "1080.00",
+    "total": "7080.00",
+    "currency": "ILS",
+    "allocation_number": "311902846",
+    "payment_method": null
+  },
+  "also_accepted": {
+    "issuer_name": [
+      "Shaked Demo Systems Ltd"
+    ],
+    "customer_name": [
+      "Beta Demo Consulting Ltd"
+    ]
+  }
+}

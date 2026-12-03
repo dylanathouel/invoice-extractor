@@ -1,0 +1,26 @@
+{
+  "file": "hard_due_date.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "hard",
+    "distractor"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "2026-0201",
+    "issue_date": "2026-11-03",
+    "issuer_name": "אורן הנדסה דמו בע\"מ",
+    "issuer_vat_number": "513884205",
+    "customer_name": "בטא ייעוץ דמו בע\"מ",
+    "customer_vat_number": "514321983",
+    "subtotal": "6200.00",
+    "vat_rate": "0.18",
+    "vat_amount": "1116.00",
+    "total": "7316.00",
+    "currency": "ILS",
+    "allocation_number": "377120984",
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

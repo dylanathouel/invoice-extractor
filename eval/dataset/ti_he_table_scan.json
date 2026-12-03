@@ -1,0 +1,26 @@
+{
+  "file": "ti_he_table_scan.jpg",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "table",
+    "scan"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "INV-30455",
+    "issue_date": "2026-03-14",
+    "issuer_name": "אורן הנדסה דמו בע\"מ",
+    "issuer_vat_number": "513884205",
+    "customer_name": "בטא ייעוץ דמו בע\"מ",
+    "customer_vat_number": "514321983",
+    "subtotal": "10200.00",
+    "vat_rate": "0.18",
+    "vat_amount": "1836.00",
+    "total": "12036.00",
+    "currency": "ILS",
+    "allocation_number": "187364920",
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

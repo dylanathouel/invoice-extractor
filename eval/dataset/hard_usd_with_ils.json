@@ -1,0 +1,27 @@
+{
+  "file": "hard_usd_with_ils.png",
+  "tags": [
+    "english",
+    "tax_invoice",
+    "hard",
+    "foreign_currency",
+    "distractor"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "SDS-2026-102",
+    "issue_date": "2026-11-24",
+    "issuer_name": "Shaked Demo Systems Ltd",
+    "issuer_vat_number": "515555555",
+    "customer_name": "Delta Demo Trading Ltd",
+    "customer_vat_number": "512908773",
+    "subtotal": "6400.00",
+    "vat_rate": "0.18",
+    "vat_amount": "1152.00",
+    "total": "7552.00",
+    "currency": "USD",
+    "allocation_number": null,
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

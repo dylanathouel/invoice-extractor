@@ -1,0 +1,25 @@
+{
+  "file": "ti_he_short_date.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "date_format"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "2026-0099",
+    "issue_date": "2026-03-05",
+    "issuer_name": "אורן הנדסה דמו בע\"מ",
+    "issuer_vat_number": "513884205",
+    "customer_name": "בטא ייעוץ דמו בע\"מ",
+    "customer_vat_number": "514321983",
+    "subtotal": "2100.00",
+    "vat_rate": "0.18",
+    "vat_amount": "378.00",
+    "total": "2478.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

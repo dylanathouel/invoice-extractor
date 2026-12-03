@@ -1,0 +1,27 @@
+{
+  "file": "hard_heavy_scan_table.jpg",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "hard",
+    "table",
+    "scan"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "INV-30588",
+    "issue_date": "2026-08-27",
+    "issuer_name": "אורן הנדסה דמו בע\"מ",
+    "issuer_vat_number": "513884205",
+    "customer_name": "דלתא סחר דמו בע\"מ",
+    "customer_vat_number": "512908773",
+    "subtotal": "7800.00",
+    "vat_rate": "0.18",
+    "vat_amount": "1404.00",
+    "total": "9204.00",
+    "currency": "ILS",
+    "allocation_number": "268013957",
+    "payment_method": null
+  },
+  "also_accepted": {}
+}

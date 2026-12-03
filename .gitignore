@@ -25,3 +25,4 @@ htmlcov/
 
 # macOS
 .DS_Store
+eval/runs/

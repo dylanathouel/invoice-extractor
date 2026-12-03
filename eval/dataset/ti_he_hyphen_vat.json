@@ -1,0 +1,25 @@
+{
+  "file": "ti_he_hyphen_vat.png",
+  "tags": [
+    "hebrew",
+    "tax_invoice",
+    "vat_number_format"
+  ],
+  "expected": {
+    "document_type": "tax_invoice",
+    "document_number": "2026-0181",
+    "issue_date": "2026-11-20",
+    "issuer_name": "אורן הנדסה דמו בע\"מ",
+    "issuer_vat_number": "513884205",
+    "customer_name": "דלתא סחר דמו בע\"מ",
+    "customer_vat_number": "512908773",
+    "subtotal": "4300.00",
+    "vat_rate": "0.18",
+    "vat_amount": "774.00",
+    "total": "5074.00",
+    "currency": "ILS",
+    "allocation_number": null,
+    "payment_method": null
+  },
+  "also_accepted": {}
+}
