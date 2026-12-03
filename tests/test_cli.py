@@ -13,7 +13,7 @@ import pytest
 
 from invoice_extractor import cli
 from invoice_extractor.db import repository
-from invoice_extractor.extraction.base import ExtractionError
+from invoice_extractor.extraction.base import ExtractionError, Usage
 
 
 def run_cli(monkeypatch, *args: str) -> int:
@@ -185,3 +185,58 @@ def test_review_pending_goes_on_after_a_failure(monkeypatch, capsys, review_comm
     captured = capsys.readouterr()
     assert "review failed: API down" in captured.err
     assert "completed" in captured.out
+
+
+# --- usage -------------------------------------------------------------------
+
+
+@pytest.fixture
+def usage_command(monkeypatch, session_factory):
+    monkeypatch.setattr(cli, "create_session_factory", lambda url: session_factory)
+    with session_factory.begin() as session:
+        for name, calls in [("Acme", 1), ("Beta", 2)]:
+            tenant, _ = repository.create_tenant(session, name)
+            document = repository.add_document(
+                session,
+                document_id=uuid.uuid4(),
+                tenant_id=tenant.id,
+                filename="invoice.png",
+                content_type="image/png",
+                size_bytes=1,
+                sha256=uuid.uuid4().hex * 2,
+                storage_key="key",
+            )
+            for _ in range(calls):
+                repository.add_llm_call(
+                    session,
+                    tenant_id=tenant.id,
+                    document_id=document.id,
+                    purpose="extraction",
+                    model="claude-opus-5-5",
+                    usage=Usage(input_tokens=1_000_000),  # $4
+                    succeeded=True,
+                )
+
+
+def test_usage_lists_each_tenant_most_expensive_first(
+    monkeypatch, capsys, usage_command
+):
+    assert run_cli(monkeypatch, "usage") == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("LLM usage for ")
+    assert lines[2].split() == ["Beta", "1", "2", "8.0000"]
+    assert lines[3].split() == ["Acme", "1", "1", "4.0000"]
+    assert lines[4].split() == ["Total", "3", "12.0000"]
+
+
+def test_usage_of_a_month_without_calls(monkeypatch, capsys, usage_command):
+    assert run_cli(monkeypatch, "usage", "--month", "2020-01") == 0
+
+    assert "No LLM call." in capsys.readouterr().out
+
+
+def test_usage_refuses_a_bad_month(monkeypatch, capsys):
+    assert run_cli(monkeypatch, "usage", "--month", "2026-13") == 2  # argparse
+
+    assert "YYYY-MM" in capsys.readouterr().err

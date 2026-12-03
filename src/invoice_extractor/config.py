@@ -5,6 +5,7 @@ Real values live in `.env` (gitignored). `.env.example` lists the names only.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -34,6 +35,13 @@ class Settings(BaseSettings):
     # Where uploaded files are stored on disk (gitignored). S3 in phase 7.
     storage_dir: Path = Path("storage")
     max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB
+
+    # Observability (ADR 0017, 0018). JSON logs in containers, text locally.
+    log_level: str = "INFO"
+    log_format: Literal["text", "json"] = "text"
+    # The standard OpenTelemetry variable name. Empty = tracing off.
+    # Jaeger from docker-compose.yml: http://localhost:4318
+    otel_exporter_otlp_endpoint: str | None = None
 
 
 @lru_cache

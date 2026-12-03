@@ -1,6 +1,7 @@
 # Local development.
 #   Services only (run the app with uv):  docker compose up -d --wait
 #   Whole app in containers too:          docker compose --profile app up -d --build --wait
+#   Jaeger only (traces of a uv-run app): docker compose --profile observability up -d
 
 # Shared by the three app containers (YAML anchor, reused with <<: *app).
 x-app: &app
@@ -11,6 +12,9 @@ x-app: &app
     # Inside the compose network, services are reached by their name.
     DATABASE_URL: postgresql+psycopg://invoice:invoice@db:5432/invoice
     RABBITMQ_URL: amqp://invoice:invoice@rabbitmq:5672/%2F
+    # Observability (ADR 0017, 0018): JSON log lines, traces sent to Jaeger.
+    LOG_FORMAT: json
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
   volumes:
     - storage:/app/storage  # API writes uploads, worker reads them
 
@@ -92,6 +96,16 @@ services:
         condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
+
+  jaeger:
+    # Receives traces over OTLP and shows them: http://localhost:16686
+    # All-in-one: collector, in-memory storage and UI in one process. Traces
+    # are lost when it stops: fine for development, not for production.
+    image: jaegertracing/jaeger:2.23.0  # multi-arch: native arm64
+    profiles: ["app", "observability"]
+    ports:
+      - "16686:16686"  # web UI
+      - "4318:4318"    # OTLP over HTTP: the API and the worker send spans here
 
 volumes:
   pgdata:

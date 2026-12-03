@@ -22,6 +22,12 @@ import pika.exceptions
 import pytest
 from alembic import command
 from alembic.config import Config
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+    InMemorySpanExporter,
+)
 from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
@@ -32,6 +38,11 @@ from invoice_extractor.messaging.topology import Topology
 from invoice_extractor.review.agent import ReviewOutcome
 from invoice_extractor.review.models import ReviewAnswer
 from invoice_extractor.storage import LocalFileStorage
+
+# Tests never export spans, even if the developer's .env turns tracing on:
+# environment variables win over the .env file. Tests that check spans use
+# the in-memory `spans` fixture below.
+os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = ""
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_DATABASE_URL = os.environ.get(
@@ -105,13 +116,14 @@ class FakeExtractor:
     def __init__(self, result: ExtractedDocument) -> None:
         self.result = result
         self.error: Exception | None = None
+        self.usage = Usage()
         self.calls: list[Path] = []
 
     def extract(self, path: Path) -> Extraction:
         self.calls.append(path)
         if self.error is not None:
             raise self.error
-        return Extraction(document=self.result, model=self.model)
+        return Extraction(document=self.result, model=self.model, usage=self.usage)
 
 
 @pytest.fixture
@@ -132,13 +144,14 @@ class FakeReviewer:
             corrections=[],
         )
         self.error: Exception | None = None
+        self.usage = Usage()
         self.calls: list[tuple] = []
 
     def review(self, path, extracted, issues) -> ReviewOutcome:
         self.calls.append((path, extracted, issues))
         if self.error is not None:
             raise self.error
-        return ReviewOutcome(self.answer, self.model, turns=2, usage=Usage())
+        return ReviewOutcome(self.answer, self.model, turns=2, usage=self.usage)
 
 
 @pytest.fixture
@@ -150,6 +163,32 @@ def fake_reviewer() -> FakeReviewer:
 def storage(tmp_path) -> LocalFileStorage:
     """File storage in a temporary folder, deleted by pytest after the test."""
     return LocalFileStorage(tmp_path / "storage")
+
+
+# --- Tracing -------------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def _span_exporter() -> InMemorySpanExporter:
+    """A global tracer provider that keeps spans in memory.
+
+    OpenTelemetry allows ONE global provider per process: it is installed
+    once, the first time a test asks for spans, and stays for the session.
+    SimpleSpanProcessor exports each span as soon as it ends (no batching):
+    a test can read it right away.
+    """
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    trace.set_tracer_provider(provider)
+    return exporter
+
+
+@pytest.fixture
+def spans(_span_exporter) -> InMemorySpanExporter:
+    """The spans finished during this test: spans.get_finished_spans()."""
+    _span_exporter.clear()
+    return _span_exporter
 
 
 # --- Database fixtures -------------------------------------------------------

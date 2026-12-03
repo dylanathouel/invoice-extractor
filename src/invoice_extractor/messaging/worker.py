@@ -9,12 +9,15 @@ The worker knows nothing about documents or LLMs: it gets two functions,
 `handle(document_id)` and `give_up(document_id, reason)`.
 """
 
+import contextvars
 import logging
 import uuid
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import pika
+from opentelemetry import propagate, trace
+from opentelemetry.trace import SpanKind
 from pika.adapters.blocking_connection import BlockingChannel
 from pika.spec import Basic
 from pydantic import ValidationError
@@ -25,8 +28,11 @@ from invoice_extractor.messaging.topology import (
     decode_message,
     message_properties,
 )
+from invoice_extractor.observability.logs import log_context
+from invoice_extractor.observability.tracing import record_error
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 
 class Worker:
@@ -102,21 +108,60 @@ class Worker:
             channel.basic_nack(method.delivery_tag, requeue=False)
             return
 
-        # The job runs in another thread. This thread keeps talking to the
-        # broker (heartbeats); otherwise a 60 s LLM call would look like a
-        # dead worker and the broker would close the connection. pika is not
-        # thread-safe: only THIS thread ever touches the channel.
-        future = executor.submit(self._handle, document_id)
-        while not future.done():
-            connection.process_data_events(time_limit=0.2)
+        headers = properties.headers or {}
+        retry_count = headers.get(RETRY_HEADER, 0)
+        queue = self._topology.queue
+        # The trace context written by the publisher (ADR 0018): this span
+        # becomes a child of "publish", in the same trace as the upload.
+        parent = propagate.extract(headers)
+        with (
+            log_context(document_id=document_id),
+            tracer.start_as_current_span(
+                f"process {queue}",
+                context=parent,
+                kind=SpanKind.CONSUMER,
+                attributes={
+                    "messaging.system": "rabbitmq",
+                    "messaging.operation.type": "process",
+                    "messaging.destination.name": queue,
+                    "messaging.message.id": str(document_id),
+                    "app.retry_count": retry_count,
+                },
+            ) as span,
+        ):
+            # The job runs in another thread. This thread keeps talking to
+            # the broker (heartbeats); otherwise a 60 s LLM call would look
+            # like a dead worker and the broker would close the connection.
+            # pika is not thread-safe: only THIS thread touches the channel.
+            #
+            # A new thread starts with an EMPTY context: no current span, no
+            # log fields. copy_context().run carries them over, so the job's
+            # spans are children of this one and its logs have document_id.
+            context = contextvars.copy_context()
+            future = executor.submit(context.run, self._handle, document_id)
+            while not future.done():
+                connection.process_data_events(time_limit=0.2)
 
+            if future.exception() is not None:
+                record_error(span, future.exception())
+            self._settle(channel, method, body, document_id, retry_count, future)
+
+    def _settle(
+        self,
+        channel: BlockingChannel,
+        method: Basic.Deliver,
+        body: bytes,
+        document_id: uuid.UUID,
+        retry_count: int,
+        future: Future,
+    ) -> None:
+        """Ack, re-publish for a retry, or dead-letter, depending on the result."""
         error = future.exception()
         if error is None:
             logger.info("Document %s handled: %s", document_id, future.result())
             channel.basic_ack(method.delivery_tag)
             return
 
-        retry_count = (properties.headers or {}).get(RETRY_HEADER, 0)
         if retry_count < self._topology.max_retries:
             delay = self._topology.retry_delays[retry_count]
             logger.warning(
@@ -128,7 +173,8 @@ class Worker:
             )
             # Publish the copy BEFORE acking the original. A crash between the
             # two gives a duplicate (harmless: processing is idempotent),
-            # never a lost message.
+            # never a lost message. Published inside this attempt's span: the
+            # next attempt joins the same trace, as its child.
             channel.basic_publish(
                 exchange="",
                 routing_key=self._topology.retry_queue(retry_count),

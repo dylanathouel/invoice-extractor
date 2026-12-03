@@ -1,7 +1,7 @@
 """Model prices: turn the tokens of one LLM call into dollars (ADR 0014).
 
-Used by the benchmark (cost per document, per model) and later by the cost
-per tenant. Prices change: they are data with a date, not constants spread
+Used by the benchmark (cost per document, per model) and by the cost
+ledger (ADR 0019). Prices change: they are data with a date, not constants spread
 through the code. Update the table and PRICES_AS_OF together.
 """
 

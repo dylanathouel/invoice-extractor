@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Protocol
 
 import anthropic
+from opentelemetry import trace
 from pydantic import ValidationError
 
 from invoice_extractor.config import Settings
@@ -23,10 +24,12 @@ from invoice_extractor.extraction.claude import (
     document_block,
     usage_from_api,
 )
+from invoice_extractor.observability.tracing import record_error
 from invoice_extractor.review.models import ReviewAnswer
 from invoice_extractor.review.tools import TOOLS, ToolError, run_tool
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 SYSTEM_PROMPT = """\
 You review data extracted from an Israeli financial document (the image is \
@@ -52,7 +55,18 @@ NUDGE = "Call submit_review now to give your answer."
 
 
 class ReviewError(Exception):
-    """The agent did not produce an answer (limit reached, refusal...)."""
+    """The agent did not produce an answer (limit reached, refusal...).
+
+    `usage` holds the tokens of the turns that did run: they were billed,
+    and the cost ledger records them (ADR 0019).
+    """
+
+    def __init__(
+        self, message: str, usage: Usage | None = None, model: str | None = None
+    ) -> None:
+        super().__init__(message)
+        self.usage = usage
+        self.model = model
 
 
 @dataclass(frozen=True)
@@ -94,6 +108,36 @@ class ClaudeReviewer:
         extracted: ExtractedDocument,
         issues: list[ValidationIssue],
     ) -> ReviewOutcome:
+        # One span for the whole agent run (OpenTelemetry GenAI conventions):
+        # each API call (span made by the Anthropic SDK) and each tool run
+        # nests under it, so a trace shows every turn of the loop.
+        with tracer.start_as_current_span(
+            "invoke_agent review",
+            attributes={
+                "gen_ai.operation.name": "invoke_agent",
+                "gen_ai.agent.name": "review",
+                "gen_ai.request.model": self.model,
+                "app.review.issue_count": len(issues),
+            },
+        ) as span:
+            outcome = self._loop(path, extracted, issues)
+            span.set_attributes(
+                {
+                    "gen_ai.response.model": outcome.model,
+                    "gen_ai.usage.input_tokens": outcome.usage.input_tokens,
+                    "gen_ai.usage.output_tokens": outcome.usage.output_tokens,
+                    "app.review.turns": outcome.turns,
+                    "app.review.verdict": outcome.answer.verdict,
+                }
+            )
+            return outcome
+
+    def _loop(
+        self,
+        path: Path,
+        extracted: ExtractedDocument,
+        issues: list[ValidationIssue],
+    ) -> ReviewOutcome:
         context = {
             "extracted_data": extracted.model_dump(mode="json"),
             "issues": [issue.model_dump(mode="json") for issue in issues],
@@ -110,16 +154,24 @@ class ClaudeReviewer:
             }
         ]
         usage = Usage()
+        model = self.model
 
         for turn in range(1, self.max_turns + 1):
-            response = self._create(messages)
+            try:
+                response = self._create(messages)
+            except anthropic.APIError as exc:
+                # The SDK already retried. Earlier turns were billed: keep them.
+                raise ReviewError(f"API error at turn {turn}", usage, model) from exc
             usage += usage_from_api(response.usage)
+            model = response.model
             messages.append({"role": "assistant", "content": response.content})
 
             if response.stop_reason == "refusal":
-                raise ReviewError("The model refused to review the document")
+                raise ReviewError(
+                    "The model refused to review the document", usage, model
+                )
             if response.stop_reason == "max_tokens":
-                raise ReviewError("The answer was cut by max_tokens")
+                raise ReviewError("The answer was cut by max_tokens", usage, model)
 
             calls = [block for block in response.content if block.type == "tool_use"]
             if not calls:
@@ -141,7 +193,7 @@ class ClaudeReviewer:
             # Every result of one turn in ONE user message (parallel calls).
             messages.append({"role": "user", "content": results})
 
-        raise ReviewError(f"No answer after {self.max_turns} turns")
+        raise ReviewError(f"No answer after {self.max_turns} turns", usage, model)
 
     def _create(self, messages: list[dict]):
         fallback = {}
@@ -165,10 +217,19 @@ class ClaudeReviewer:
 
     @staticmethod
     def _run(call, extracted: ExtractedDocument) -> dict:
-        try:
-            content = run_tool(call.name, call.input, extracted)
-        except (ToolError, ValidationError, KeyError) as exc:
-            return _error(call.id, str(exc))
+        with tracer.start_as_current_span(
+            f"execute_tool {call.name}",
+            attributes={
+                "gen_ai.operation.name": "execute_tool",
+                "gen_ai.tool.name": call.name,
+                "gen_ai.tool.call.id": call.id,
+            },
+        ) as span:
+            try:
+                content = run_tool(call.name, call.input, extracted)
+            except (ToolError, ValidationError, KeyError) as exc:
+                record_error(span, exc)
+                return _error(call.id, str(exc))
         return {"type": "tool_result", "tool_use_id": call.id, "content": content}
 
 

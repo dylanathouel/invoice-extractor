@@ -2,9 +2,21 @@
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import Enum, ForeignKey, Index, String, Text, func, text
+from sqlalchemy import (
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -87,3 +99,45 @@ class Document(Base):
     )
 
     tenant: Mapped[Tenant] = relationship(back_populates="documents")
+
+
+class LlmPurpose(StrEnum):
+    EXTRACTION = "extraction"
+    REVIEW = "review"
+
+
+class LlmCall(Base):
+    """One billed LLM job (an extraction, or a whole review loop): the cost ledger.
+
+    Append-only (ADR 0019): a row is never updated, only added. The cost per
+    tenant is a SUM over these rows. Failed calls are recorded too: a model
+    answer that did not match the schema was billed all the same.
+    """
+
+    __tablename__ = "llm_calls"
+    __table_args__ = (
+        # The usage report: one tenant, one period.
+        Index("ix_llm_calls_tenant_id_created_at", "tenant_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"))
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"))
+    purpose: Mapped[str] = mapped_column(String(20))  # an LlmPurpose
+    model: Mapped[str] = mapped_column(String(100))  # the model that answered
+    succeeded: Mapped[bool]
+
+    # Tokens are the source of truth; the cost is derived from them with the
+    # price of the day, and stored: prices change, a bill must not.
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    cache_read_input_tokens: Mapped[int]
+    cache_creation_input_tokens: Mapped[int]
+    # NULL = model not in the price table: "unknown", never "free".
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+
+    # With time zone: a billing month must mean the same thing whatever the
+    # time zone of the server or of the person reading the report.
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

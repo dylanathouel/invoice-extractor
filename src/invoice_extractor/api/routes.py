@@ -8,6 +8,7 @@ not freeze the event loop for every other request.
 import hashlib
 import logging
 import uuid
+from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
 
@@ -28,12 +29,19 @@ from invoice_extractor.api.dependencies import (
     StorageDep,
     TenantDep,
 )
-from invoice_extractor.api.schemas import DocumentList, DocumentOut
+from invoice_extractor.api.schemas import (
+    DocumentList,
+    DocumentOut,
+    UsageLine,
+    UsageReport,
+)
 from invoice_extractor.db import repository
 from invoice_extractor.db.models import Document
 from invoice_extractor.domain.models import DocumentStatus
 from invoice_extractor.extraction.base import MEDIA_TYPES
 from invoice_extractor.messaging.publisher import QueueUnavailableError
+from invoice_extractor.pricing import PRICES_AS_OF
+from invoice_extractor.usage import MONTH_PATTERN, month_bounds
 
 logger = logging.getLogger(__name__)
 
@@ -174,4 +182,29 @@ def list_documents(
         items=[DocumentOut.model_validate(d) for d in documents],
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get("/usage")
+def get_usage(
+    tenant: TenantDep,
+    session: SessionDep,
+    month: Annotated[
+        str | None,
+        Query(pattern=MONTH_PATTERN, description="YYYY-MM (UTC). Default: this month"),
+    ] = None,
+) -> UsageReport:
+    """What your documents cost in LLM calls this month (ADR 0019)."""
+    month, start, end = month_bounds(month)
+    lines = [
+        UsageLine.model_validate(row)
+        for row in repository.tenant_usage(session, tenant.id, start, end)
+    ]
+    return UsageReport(
+        month=month,
+        total_cost_usd=sum((line.cost_usd for line in lines), Decimal(0)),
+        calls=sum(line.calls for line in lines),
+        unpriced_calls=sum(line.unpriced_calls for line in lines),
+        prices_as_of=PRICES_AS_OF,
+        lines=lines,
     )

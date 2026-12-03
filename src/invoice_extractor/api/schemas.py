@@ -7,6 +7,7 @@ breaking the API contract.
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -42,3 +43,30 @@ class DocumentList(BaseModel):
     items: list[DocumentOut]
     limit: int
     offset: int
+
+
+class UsageLine(BaseModel):
+    """One purpose (extraction or review) with one model, over the month."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    purpose: str
+    model: str
+    calls: int  # failed calls included: they were billed too
+    unpriced_calls: int  # model not in our price table: cost unknown
+    documents: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_input_tokens: int
+    cache_creation_input_tokens: int
+    cost_usd: Decimal  # a string in JSON, like every amount (exact decimal)
+
+
+class UsageReport(BaseModel):
+    month: str  # YYYY-MM, UTC
+    total_cost_usd: Decimal
+    calls: int
+    # If > 0, total_cost_usd is a lower bound: some calls have no known price.
+    unpriced_calls: int
+    prices_as_of: str
+    lines: list[UsageLine]

@@ -9,9 +9,12 @@ import time
 import uuid
 
 import pytest
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind, StatusCode
 
 from invoice_extractor.messaging.publisher import RabbitMQPublisher
 from invoice_extractor.messaging.worker import Worker
+from invoice_extractor.observability.logs import current_context
 
 
 class FakeJob:
@@ -151,3 +154,57 @@ def test_message_still_dead_lettered_when_marking_failed_is_impossible(
     run_worker(worker, max_messages=topology.max_retries + 1)
 
     assert broker.count(topology.dead_letter_queue) == 1
+
+
+# --- Tracing and log context (ADR 0017, 0018) --------------------------------
+
+
+def test_the_job_runs_inside_a_consumer_span_of_the_upload_trace(
+    rabbitmq_parameters, topology, publish, spans
+):
+    seen = {}
+
+    def handle(document_id):
+        # Runs in the worker's job thread: the context was carried over.
+        seen["span"] = trace.get_current_span().get_span_context()
+        seen["log"] = current_context()
+        return "completed"
+
+    document_id = uuid.uuid4()
+    with trace.get_tracer("test").start_as_current_span("POST /documents"):
+        publish(document_id)
+    worker = Worker(rabbitmq_parameters, topology, handle, give_up=print)
+
+    run_worker(worker, max_messages=1)
+
+    by_name = {span.name: span for span in spans.get_finished_spans()}
+    process = by_name[f"process {topology.queue}"]
+    assert process.kind == SpanKind.CONSUMER
+    # Same trace as the upload, child of the publish span.
+    assert process.context.trace_id == by_name["POST /documents"].context.trace_id
+    publish_span = by_name[f"publish {topology.queue}"]
+    assert process.parent.span_id == publish_span.context.span_id
+    # The job thread saw the consumer span and the document id.
+    assert seen["span"].span_id == process.context.span_id
+    assert seen["log"] == {"document_id": str(document_id)}
+
+
+def test_a_retry_continues_the_same_trace(
+    rabbitmq_parameters, topology, publish, spans
+):
+    job = FakeJob(failures=1)
+    worker = Worker(rabbitmq_parameters, topology, job.handle, job.give_up)
+    publish(uuid.uuid4())
+
+    run_worker(worker, max_messages=2)
+
+    first, second = [
+        span
+        for span in spans.get_finished_spans()
+        if span.name == f"process {topology.queue}"
+    ]
+    assert first.status.status_code == StatusCode.ERROR
+    assert first.events[0].attributes["exception.type"] == "ConnectionError"
+    assert second.context.trace_id == first.context.trace_id
+    assert second.parent.span_id == first.context.span_id
+    assert second.attributes["app.retry_count"] == 1

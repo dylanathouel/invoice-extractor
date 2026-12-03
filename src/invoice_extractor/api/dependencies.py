@@ -20,6 +20,7 @@ from invoice_extractor.db.models import Tenant
 from invoice_extractor.db.session import create_session_factory
 from invoice_extractor.messaging.publisher import DocumentQueue, RabbitMQPublisher
 from invoice_extractor.messaging.topology import Topology
+from invoice_extractor.observability.logs import bind
 from invoice_extractor.storage import FileStorage, LocalFileStorage
 
 
@@ -69,6 +70,7 @@ def get_current_tenant(
             detail="Missing or invalid API key",
             headers={"WWW-Authenticate": "API-Key"},
         )
+    bind(tenant_id=tenant.id)  # in every later log line of this request
     return tenant
 
 

@@ -8,12 +8,16 @@ found", exactly like a document that does not exist.
 import hashlib
 import secrets
 import uuid
+from datetime import datetime
+from typing import NamedTuple
 
-from sqlalchemy import select, update
+from sqlalchemy import Row, func, select, update
 from sqlalchemy.orm import Session
 
-from invoice_extractor.db.models import Document, Tenant
+from invoice_extractor.db.models import Document, LlmCall, Tenant
 from invoice_extractor.domain.models import DocumentStatus
+from invoice_extractor.extraction.base import Usage
+from invoice_extractor.pricing import cost_usd
 
 
 def hash_api_key(api_key: str) -> str:
@@ -104,8 +108,13 @@ def find_active_duplicate(
     )
 
 
-def claim_document(session: Session, document_id: uuid.UUID) -> str | None:
-    """Mark a document `processing` and return its storage key, or None.
+class Claim(NamedTuple):
+    storage_key: str
+    tenant_id: uuid.UUID  # who pays for the LLM call (ADR 0019)
+
+
+def claim_document(session: Session, document_id: uuid.UUID) -> Claim | None:
+    """Mark a document `processing` and return what the job needs, or None.
 
     One atomic UPDATE ... WHERE status IN (...) RETURNING (ADR 0011):
     Postgres checks the status and changes it in the same statement, with
@@ -114,15 +123,16 @@ def claim_document(session: Session, document_id: uuid.UUID) -> str | None:
     `processing` can be claimed again on purpose: it means an earlier
     attempt died or failed, and the queue gave the message back.
     """
-    return session.scalar(
+    row = session.execute(
         update(Document)
         .where(
             Document.id == document_id,
             Document.status.in_([DocumentStatus.PENDING, DocumentStatus.PROCESSING]),
         )
         .values(status=DocumentStatus.PROCESSING)
-        .returning(Document.storage_key)
-    )
+        .returning(Document.storage_key, Document.tenant_id)
+    ).one_or_none()
+    return None if row is None else Claim(*row)
 
 
 def get_document_for_processing(
@@ -151,3 +161,87 @@ def list_unreviewed(session: Session, limit: int = 100) -> list[uuid.UUID]:
         .limit(limit)
     )
     return list(session.scalars(query))
+
+
+# --- LLM cost ledger (ADR 0019) ---------------------------------------------
+
+
+def add_llm_call(
+    session: Session,
+    *,
+    tenant_id: uuid.UUID,
+    document_id: uuid.UUID,
+    purpose: str,
+    model: str,
+    usage: Usage,
+    succeeded: bool,
+) -> LlmCall:
+    """Record one billed LLM job, with its cost at today's prices."""
+    call = LlmCall(
+        tenant_id=tenant_id,
+        document_id=document_id,
+        purpose=purpose,
+        model=model,
+        succeeded=succeeded,
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cache_read_input_tokens=usage.cache_read_input_tokens,
+        cache_creation_input_tokens=usage.cache_creation_input_tokens,
+        cost_usd=cost_usd(model, usage),
+    )
+    session.add(call)
+    return call
+
+
+def _usage_columns():
+    """The sums every usage report shows. SUM over no row is NULL: coalesce."""
+    return (
+        func.count().label("calls"),
+        func.count().filter(LlmCall.cost_usd.is_(None)).label("unpriced_calls"),
+        func.count(func.distinct(LlmCall.document_id)).label("documents"),
+        func.coalesce(func.sum(LlmCall.input_tokens), 0).label("input_tokens"),
+        func.coalesce(func.sum(LlmCall.output_tokens), 0).label("output_tokens"),
+        func.coalesce(func.sum(LlmCall.cache_read_input_tokens), 0).label(
+            "cache_read_input_tokens"
+        ),
+        func.coalesce(func.sum(LlmCall.cache_creation_input_tokens), 0).label(
+            "cache_creation_input_tokens"
+        ),
+        func.coalesce(func.sum(LlmCall.cost_usd), 0).label("cost_usd"),
+    )
+
+
+def tenant_usage(
+    session: Session, tenant_id: uuid.UUID, start: datetime, end: datetime
+) -> list[Row]:
+    """A tenant's LLM usage in [start, end), per purpose and model.
+
+    The aggregation runs in Postgres (GROUP BY): only a few rows come back,
+    however many calls there were.
+    """
+    query = (
+        select(LlmCall.purpose, LlmCall.model, *_usage_columns())
+        .where(
+            LlmCall.tenant_id == tenant_id,
+            LlmCall.created_at >= start,
+            LlmCall.created_at < end,
+        )
+        .group_by(LlmCall.purpose, LlmCall.model)
+        .order_by(LlmCall.purpose, LlmCall.model)
+    )
+    return list(session.execute(query))
+
+
+def usage_by_tenant(session: Session, start: datetime, end: datetime) -> list[Row]:
+    """Every tenant's LLM usage in [start, end), most expensive first.
+
+    For the `usage` operator command, never for an API route (all tenants).
+    """
+    query = (
+        select(Tenant.id, Tenant.name, *_usage_columns())
+        .join(LlmCall, LlmCall.tenant_id == Tenant.id)
+        .where(LlmCall.created_at >= start, LlmCall.created_at < end)
+        .group_by(Tenant.id, Tenant.name)
+        .order_by(func.sum(LlmCall.cost_usd).desc().nulls_last(), Tenant.name)
+    )
+    return list(session.execute(query))

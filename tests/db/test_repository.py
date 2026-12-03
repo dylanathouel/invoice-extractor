@@ -1,14 +1,17 @@
 """Tests for the data access layer, against a real Postgres (see conftest)."""
 
 import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from invoice_extractor.db import repository
-from invoice_extractor.db.models import Document
+from invoice_extractor.db.models import Document, LlmPurpose
 from invoice_extractor.domain.models import DocumentStatus
+from invoice_extractor.extraction.base import Usage
 
 
 def new_document(session, tenant_id, filename="invoice.pdf", sha256=None) -> Document:
@@ -170,7 +173,9 @@ def test_unfinished_document_can_be_claimed(db_session, status):
     document.status = status
     db_session.flush()
 
-    assert repository.claim_document(db_session, document.id) == document.storage_key
+    claim = repository.claim_document(db_session, document.id)
+
+    assert claim == (document.storage_key, acme.id)
     db_session.refresh(document)
     assert document.status == DocumentStatus.PROCESSING
 
@@ -192,3 +197,90 @@ def test_finished_document_cannot_be_claimed(db_session, status):
 
 def test_unknown_document_cannot_be_claimed(db_session):
     assert repository.claim_document(db_session, uuid.uuid4()) is None
+
+
+# --- LLM cost ledger -----------------------------------------------------------
+
+DECEMBER = (datetime(2026, 12, 1, tzinfo=UTC), datetime(2027, 1, 1, tzinfo=UTC))
+# 1M input tokens of Opus 5.5 = $4, 100K output tokens = $2.
+OPUS_CALL = Usage(input_tokens=1_000_000, output_tokens=100_000)
+
+
+def add_call(session, document, *, model="claude-opus-5-5", usage=OPUS_CALL,
+             purpose=LlmPurpose.EXTRACTION, succeeded=True, day=15):  # fmt: skip
+    call = repository.add_llm_call(
+        session,
+        tenant_id=document.tenant_id,
+        document_id=document.id,
+        purpose=purpose,
+        model=model,
+        usage=usage,
+        succeeded=succeeded,
+    )
+    call.created_at = datetime(2026, 12, day, 12, tzinfo=UTC)
+    session.flush()
+    return call
+
+
+def test_a_call_is_recorded_with_its_cost(db_session):
+    acme, _ = repository.create_tenant(db_session, "Acme")
+    call = add_call(db_session, new_document(db_session, acme.id))
+
+    assert call.cost_usd == Decimal("6.000000")
+
+
+def test_an_unknown_model_has_an_unknown_cost_not_zero(db_session):
+    acme, _ = repository.create_tenant(db_session, "Acme")
+    call = add_call(db_session, new_document(db_session, acme.id), model="mystery")
+
+    assert call.cost_usd is None
+
+
+def test_tenant_usage_sums_per_purpose_and_model(db_session):
+    acme, _ = repository.create_tenant(db_session, "Acme")
+    beta, _ = repository.create_tenant(db_session, "Beta")
+    first = new_document(db_session, acme.id)
+    second = new_document(db_session, acme.id)
+    add_call(db_session, first)
+    add_call(db_session, first, succeeded=False)  # failed, but billed
+    add_call(db_session, second)
+    add_call(db_session, second, purpose=LlmPurpose.REVIEW, model="mystery")
+    add_call(db_session, first, day=31)  # still December
+    add_call(db_session, new_document(db_session, beta.id))  # another tenant
+
+    rows = repository.tenant_usage(db_session, acme.id, *DECEMBER)
+
+    extraction, review = rows
+    assert (extraction.purpose, extraction.model) == ("extraction", "claude-opus-5-5")
+    assert extraction.calls == 4
+    assert extraction.documents == 2
+    assert extraction.input_tokens == 4_000_000
+    assert extraction.cost_usd == Decimal("24.000000")
+    assert (review.purpose, review.calls, review.unpriced_calls) == ("review", 1, 1)
+    assert review.cost_usd == 0  # unknown price: counted in unpriced_calls
+
+
+def test_tenant_usage_only_counts_the_period(db_session):
+    acme, _ = repository.create_tenant(db_session, "Acme")
+    call = add_call(db_session, new_document(db_session, acme.id))
+    call.created_at = datetime(2027, 1, 1, tzinfo=UTC)  # end is excluded
+    db_session.flush()
+
+    assert repository.tenant_usage(db_session, acme.id, *DECEMBER) == []
+
+
+def test_usage_by_tenant_lists_the_most_expensive_first(db_session):
+    acme, _ = repository.create_tenant(db_session, "Acme")
+    beta, _ = repository.create_tenant(db_session, "Beta")
+    repository.create_tenant(db_session, "Idle")  # no call: not listed
+    add_call(db_session, new_document(db_session, acme.id))
+    beta_document = new_document(db_session, beta.id)
+    add_call(db_session, beta_document)
+    add_call(db_session, beta_document, purpose=LlmPurpose.REVIEW)
+
+    rows = repository.usage_by_tenant(db_session, *DECEMBER)
+
+    assert [(row.name, row.calls, row.cost_usd) for row in rows] == [
+        ("Beta", 2, Decimal("12.000000")),
+        ("Acme", 1, Decimal("6.000000")),
+    ]

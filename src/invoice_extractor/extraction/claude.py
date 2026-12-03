@@ -52,11 +52,14 @@ class ClaudeExtractor:
             # errors (429 rate limit, 5xx, network) are temporary: they are
             # retried by the SDK, then by the queue worker (ADR 0010).
             raise ExtractionError("The model API rejected the document") from exc
-        return Extraction(
-            document=_parse_response(response),
-            model=response.model,
-            usage=usage_from_api(response.usage),
-        )
+        usage = usage_from_api(response.usage)
+        try:
+            document = _parse_response(response)
+        except ExtractionError as exc:
+            # Refusal, cut or invalid JSON: the tokens were billed anyway.
+            exc.usage, exc.model = usage, response.model
+            raise
+        return Extraction(document=document, model=response.model, usage=usage)
 
     def _create(self, path: Path):
         fallback = {}

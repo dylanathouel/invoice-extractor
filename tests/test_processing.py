@@ -7,8 +7,11 @@ import uuid
 from decimal import Decimal
 
 import pytest
+from opentelemetry.trace import StatusCode
+from sqlalchemy import select
 
 from invoice_extractor.db import repository
+from invoice_extractor.db.models import LlmCall
 from invoice_extractor.domain.models import DocumentStatus
 from invoice_extractor.extraction.base import (
     ExtractionError,
@@ -388,3 +391,127 @@ def test_list_unreviewed(session_factory, storage, fake_reviewer, needs_review_i
 
     with session_factory() as session:
         assert needs_review_id not in repository.list_unreviewed(session)
+
+
+# --- Cost ledger and spans (ADR 0018, 0019) -------------------------------------
+
+HAIKU_CALL = Usage(input_tokens=2000, output_tokens=500)  # $0.00045
+
+
+def ledger(session_factory, document_id) -> list[LlmCall]:
+    with session_factory() as session:
+        query = select(LlmCall).where(LlmCall.document_id == document_id)
+        # Not by created_at: inside one test transaction, now() never moves.
+        return list(session.scalars(query.order_by(LlmCall.purpose)))
+
+
+def test_an_extraction_is_recorded_in_the_ledger_with_its_cost(
+    session_factory, storage, fake_extractor, document_id
+):
+    fake_extractor.model = "claude-haiku-5-5"
+    fake_extractor.usage = HAIKU_CALL
+
+    process_document(session_factory, storage, fake_extractor, document_id)
+
+    [call] = ledger(session_factory, document_id)
+    assert call.tenant_id == load(session_factory, document_id).tenant_id
+    assert (call.purpose, call.model, call.succeeded) == (
+        "extraction",
+        "claude-haiku-5-5",
+        True,
+    )
+    assert (call.input_tokens, call.output_tokens) == (2000, 500)
+    assert call.cost_usd == Decimal("0.000450")
+
+
+def test_a_billed_answer_that_failed_is_recorded_too(
+    session_factory, storage, fake_extractor, document_id
+):
+    error = InvalidOutputError("bad JSON")
+    error.usage, error.model = HAIKU_CALL, "claude-haiku-5-5"
+    fake_extractor.error = error
+
+    with pytest.raises(InvalidOutputError):  # still retried by the worker
+        process_document(session_factory, storage, fake_extractor, document_id)
+
+    [call] = ledger(session_factory, document_id)
+    assert (call.succeeded, call.cost_usd) == (False, Decimal("0.000450"))
+
+
+def test_an_error_before_any_answer_costs_nothing(
+    session_factory, storage, fake_extractor, document_id
+):
+    fake_extractor.error = ExtractionError("The model API rejected the document")
+
+    process_document(session_factory, storage, fake_extractor, document_id)
+
+    assert ledger(session_factory, document_id) == []
+
+
+def test_a_ledger_failure_does_not_hide_the_real_error(
+    session_factory, storage, fake_extractor, document_id, monkeypatch, caplog
+):
+    error = InvalidOutputError("bad JSON")
+    error.usage, error.model = HAIKU_CALL, "claude-haiku-5-5"
+    fake_extractor.error = error
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(repository, "add_llm_call", broken)
+
+    with pytest.raises(InvalidOutputError):
+        process_document(session_factory, storage, fake_extractor, document_id)
+    assert "Could not record the cost" in caplog.text
+
+
+def test_the_extraction_span_has_the_model_and_the_cost(
+    session_factory, storage, fake_extractor, document_id, spans
+):
+    fake_extractor.model = "claude-haiku-5-5"
+    fake_extractor.usage = HAIKU_CALL
+
+    process_document(session_factory, storage, fake_extractor, document_id)
+
+    [span] = [s for s in spans.get_finished_spans() if s.name == "extract_document"]
+    assert span.attributes["app.document.id"] == str(document_id)
+    assert span.attributes["gen_ai.response.model"] == "claude-haiku-5-5"
+    assert span.attributes["app.llm.cost_usd"] == pytest.approx(0.00045)
+
+
+def test_a_permanent_failure_marks_the_span_failed(
+    session_factory, storage, fake_extractor, document_id, spans
+):
+    fake_extractor.error = ExtractionError("The model refused")
+
+    process_document(session_factory, storage, fake_extractor, document_id)
+
+    [span] = [s for s in spans.get_finished_spans() if s.name == "extract_document"]
+    assert span.status.status_code == StatusCode.ERROR
+
+
+def test_a_review_is_recorded_in_the_ledger(
+    session_factory, storage, fake_reviewer, needs_review_id
+):
+    fake_reviewer.model = "claude-haiku-5-5"
+    fake_reviewer.usage = HAIKU_CALL
+
+    review_document(session_factory, storage, fake_reviewer, needs_review_id)
+
+    _, review = ledger(session_factory, needs_review_id)  # extraction, review
+    assert (review.purpose, review.succeeded) == ("review", True)
+    assert review.cost_usd == Decimal("0.000450")
+
+
+def test_a_failed_review_records_the_turns_it_paid_for(
+    session_factory, storage, fake_reviewer, needs_review_id
+):
+    fake_reviewer.error = ReviewError(
+        "No answer after 8 turns", HAIKU_CALL, "claude-haiku-5-5"
+    )
+
+    with pytest.raises(ReviewError):
+        review_document(session_factory, storage, fake_reviewer, needs_review_id)
+
+    _, review = ledger(session_factory, needs_review_id)
+    assert (review.purpose, review.succeeded) == ("review", False)

@@ -17,6 +17,7 @@ import uuid
 from dataclasses import dataclass
 
 import pika
+from opentelemetry import propagate
 from pika.adapters.blocking_connection import BlockingChannel
 from pydantic import BaseModel
 
@@ -48,11 +49,17 @@ def decode_message(body: bytes) -> uuid.UUID:
 def message_properties(
     document_id: uuid.UUID, retry_count: int = 0
 ) -> pika.BasicProperties:
+    headers: dict[str, object] = {RETRY_HEADER: retry_count}
+    # Distributed tracing (ADR 0018): write the CURRENT trace context in the
+    # headers (W3C `traceparent`: trace id + id of the span that publishes).
+    # The worker reads it back, so its spans join the same trace as the
+    # upload. Without a current span (tracing off), nothing is added.
+    propagate.inject(headers)
     return pika.BasicProperties(
         content_type="application/json",
         delivery_mode=pika.DeliveryMode.Persistent,  # written to disk by the broker
         message_id=str(document_id),
-        headers={RETRY_HEADER: retry_count},
+        headers=headers,
     )
 
 

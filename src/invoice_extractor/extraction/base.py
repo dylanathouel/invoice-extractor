@@ -25,9 +25,14 @@ class ExtractionError(Exception):
     so the document is marked failed at once (ADR 0010).
     A document with business problems is NOT an ExtractionError: it is a
     valid ExtractedDocument whose issues come from validate_business.
+
+    `usage` and `model` are set when the model DID answer (and was billed)
+    but the answer was unusable: the cost ledger records it (ADR 0019).
     """
 
     retryable = False
+    usage: "Usage | None" = None
+    model: str | None = None
 
 
 class InvalidOutputError(ExtractionError):

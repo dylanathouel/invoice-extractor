@@ -10,10 +10,11 @@ with an LLM, asynchronously, with multi-tenant isolation. The project includes
 a public benchmark measuring the field-level accuracy of several LLMs on
 Hebrew documents.
 
-**Status:** phases 1-5 done: HTTP API, RabbitMQ queue and worker (retries,
+**Status:** phases 1-6 done: HTTP API, RabbitMQ queue and worker (retries,
 dead-letter queue, idempotency), LLM extraction, PostgreSQL, multi-tenant
 API keys, CI (lint, tests, Docker images), evaluation harness and model
-benchmark, a review agent for uncertain documents, an MCP server. See
+benchmark, a review agent for uncertain documents, an MCP server,
+observability (JSON logs, OpenTelemetry traces, LLM cost per tenant). See
 [docs/PLAN.md](docs/PLAN.md) for the roadmap and [docs/adr/](docs/adr/) for
 architecture decisions.
 
@@ -48,6 +49,32 @@ claude mcp add invoice-extractor \
 
 Then ask: *"Upload tax_invoice_with_issues.png and tell me what is wrong."*
 Uploads are limited to `INVOICE_MCP_ROOT`.
+
+## Observability
+- **Logs**: one JSON object per line in containers (`LOG_FORMAT=json`),
+  with `request_id`, `tenant_id`, `document_id` and `trace_id` on every
+  line. Each response has an `X-Request-ID` header
+  ([ADR 0017](docs/adr/0017-structured-logs.md)).
+- **Traces**: OpenTelemetry, one trace per document from the upload to the
+  Claude call, across RabbitMQ ([ADR 0018](docs/adr/0018-distributed-tracing.md)).
+  With `docker compose --profile app`, open Jaeger at http://localhost:16686.
+  For a uv-run app: `docker compose --profile observability up -d` and
+  `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` in `.env`.
+- **Cost per tenant**: every LLM call (failed ones too) is recorded with its
+  tokens and cost ([ADR 0019](docs/adr/0019-llm-cost-ledger.md)).
+
+```
+POST /documents [api] 110ms
+  publish documents.extract [api]
+    process documents.extract [worker] 3240ms
+      extract_document [worker] 3171ms   cost_usd=0.022544
+        anthropic.messages.create [worker] 3170ms   input_tokens=4716
+```
+
+```bash
+curl -H "X-API-Key: $API_KEY" "http://127.0.0.1:8000/usage?month=2026-12"  # one tenant
+uv run invoice-extractor usage --month 2026-12                             # all tenants
+```
 
 ## Stack
 Python (uv), FastAPI, Pydantic, PostgreSQL, SQLAlchemy, Alembic, Docker,

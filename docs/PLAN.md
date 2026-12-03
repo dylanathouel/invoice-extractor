@@ -68,10 +68,10 @@ Tick `[x]` when a step is done. Add short notes (date, ADR link) when useful.
 - [x] MCP server: thin client of the API, 4 tools, upload folder restriction ([ADR 0016](adr/0016-mcp-server.md))
 
 ## Phase 6 — Observability
-- [ ] Structured logs
-- [ ] Traces (OpenTelemetry)
-- [ ] LLM call tracing
-- [ ] Cost per tenant
+- [x] Structured logs: JSON lines, request/tenant/document context, `X-Request-ID` ([ADR 0017](adr/0017-structured-logs.md))
+- [x] Traces (OpenTelemetry): FastAPI, SQL, RabbitMQ propagation, Jaeger in compose ([ADR 0018](adr/0018-distributed-tracing.md))
+- [x] LLM call tracing: SDK spans under ours, agent and tool spans, cost on the span
+- [x] Cost per tenant: `llm_calls` ledger (failed calls too), `GET /usage`, `usage` command ([ADR 0019](adr/0019-llm-cost-ledger.md))
 
 ## Phase 7 — AWS with Terraform
 - [ ] S3, SQS, RDS, Secrets Manager

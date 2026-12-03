@@ -5,12 +5,16 @@ from typing import Protocol
 
 import pika
 import pika.exceptions
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind
 
 from invoice_extractor.messaging.topology import (
     Topology,
     encode_message,
     message_properties,
 )
+
+tracer = trace.get_tracer(__name__)
 
 
 class QueueUnavailableError(Exception):
@@ -41,6 +45,24 @@ class RabbitMQPublisher:
         between threads, and FastAPI runs our routes in a thread pool. Opening
         a connection costs a few milliseconds: fine at our scale (ADR 0009).
         """
+        queue = self._topology.queue
+        # A PRODUCER span: the message properties are built inside it, so
+        # the traceparent header names this span as the parent of the
+        # worker's span. Span name and attributes follow the OpenTelemetry
+        # conventions for messaging: backends know how to display them.
+        with tracer.start_as_current_span(
+            f"publish {queue}",
+            kind=SpanKind.PRODUCER,
+            attributes={
+                "messaging.system": "rabbitmq",
+                "messaging.operation.type": "send",
+                "messaging.destination.name": queue,
+                "messaging.message.id": str(document_id),
+            },
+        ):
+            self._publish(document_id)
+
+    def _publish(self, document_id: uuid.UUID) -> None:
         try:
             with pika.BlockingConnection(self._parameters) as connection:
                 channel = connection.channel()

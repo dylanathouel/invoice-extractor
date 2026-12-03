@@ -180,6 +180,21 @@ def test_the_model_that_answered_is_recorded(tmp_path, valid_payload):
     assert extractor.extract(path).model == "claude-opus-5"
 
 
+def test_an_unusable_answer_still_reports_what_it_cost(tmp_path):
+    """The model answered (and was billed), but not with our JSON: the
+    cost ledger needs the tokens anyway (ADR 0019)."""
+    path = tmp_path / "invoice.png"
+    path.write_bytes(b"png")
+    response = fake_response("not json", model="claude-opus-5-5")
+    extractor = ClaudeExtractor(client=fake_client(response), model="claude-opus-5-5")
+
+    with pytest.raises(InvalidOutputError) as caught:
+        extractor.extract(path)
+
+    assert caught.value.usage == Usage(input_tokens=1500, output_tokens=400)
+    assert caught.value.model == "claude-opus-5-5"
+
+
 @pytest.mark.parametrize(
     ("model", "has_fallback"),
     [
