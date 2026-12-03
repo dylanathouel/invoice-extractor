@@ -1,0 +1,16 @@
+# Dependabot opens a pull request when a dependency has a new version.
+# The CI runs on that pull request, so an update is merged only if tests pass.
+version: 2
+updates:
+  - package-ecosystem: github-actions # updates the pinned SHAs in ci.yml
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: uv # pyproject.toml + uv.lock
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker # base images in the Dockerfile
+    directory: /
+    schedule:
+      interval: weekly

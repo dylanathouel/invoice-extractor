@@ -46,9 +46,12 @@ Tick `[x]` when a step is done. Add short notes (date, ADR link) when useful.
 - [x] Tests against a real RabbitMQ + end-to-end pipeline tests
 
 ## Phase 3 — Tests and CI/CD
-- [ ] Test strategy (unit / integration)
-- [ ] GitHub Actions: lint, tests
-- [ ] Build and publish Docker images
+- [x] Test strategy (unit / integration), auto `integration` marker, `REQUIRE_SERVICES`, coverage >= 90 % ([ADR 0012](adr/0012-test-strategy.md))
+- [x] Missing tests: CLI, upload race, real dependencies (coverage 87 % -> 99 %)
+- [x] GitHub Actions: lint, tests with Postgres + RabbitMQ, migration check ([ADR 0013](adr/0013-ci-and-container-images.md))
+- [x] Dockerfile (multi-stage, non-root, one image for API / worker / migrations)
+- [x] Compose `app` profile: whole app in containers
+- [x] Build multi-arch images, publish to ghcr.io on main; Dependabot
 
 ## Phase 4 — Evaluation
 - [ ] Annotated dataset

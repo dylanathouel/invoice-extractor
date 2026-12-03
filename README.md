@@ -1,5 +1,7 @@
 # invoice-extractor
 
+[![CI](https://github.com/dylanathouel/invoice-extractor/actions/workflows/ci.yml/badge.svg)](https://github.com/dylanathouel/invoice-extractor/actions/workflows/ci.yml)
+
 AI document extraction platform for Israeli financial documents: tax invoices
 and receipts (חשבונית מס, קבלה, חשבונית מס קבלה), in Hebrew and English.
 
@@ -8,9 +10,9 @@ with an LLM, asynchronously, with multi-tenant isolation. The project includes
 a public benchmark measuring the field-level accuracy of several LLMs on
 Hebrew documents.
 
-**Status:** phases 1-2 done: HTTP API, RabbitMQ queue and worker (retries,
+**Status:** phases 1-3 done: HTTP API, RabbitMQ queue and worker (retries,
 dead-letter queue, idempotency), LLM extraction, PostgreSQL, multi-tenant
-API keys. See
+API keys, CI (lint, tests, Docker images). See
 [docs/PLAN.md](docs/PLAN.md) for the roadmap and [docs/adr/](docs/adr/) for
 architecture decisions.
 
@@ -54,6 +56,14 @@ curl -H "X-API-Key: $API_KEY" http://127.0.0.1:8000/documents/<id>
 # Same file again: 200 with the existing document (no second extraction).
 ```
 
+Or run the whole application in containers (same image for API, worker
+and migrations; the worker reads `ANTHROPIC_API_KEY` from `.env`):
+
+```bash
+docker compose --profile app up -d --build --wait   # API on http://127.0.0.1:8001
+docker compose exec api invoice-extractor create-tenant "Acme Ltd"
+```
+
 Extract one file without the API or the database:
 
 ```bash
@@ -64,11 +74,19 @@ uv run invoice-extractor extract samples/tax_invoice_clean.png
 
 ## Tests
 ```bash
-docker compose up -d --wait      # database / RabbitMQ tests are skipped without them
-uv run pytest
+docker compose up -d --wait          # Postgres + RabbitMQ for integration tests
+uv run pytest                        # everything (~10 s)
+uv run pytest -m "not integration"   # unit tests only, no Docker needed (~1 s)
+uv run pytest --cov                  # with coverage (must stay >= 90 %)
 uv run ruff check . && uv run ruff format --check .
 ```
 
-Tests never call the LLM (fake extractor). They run against a separate
-`invoice_test` database (each test in a rolled-back transaction) and on
-RabbitMQ queues with unique names, deleted after each test.
+Tests never call the LLM (fake extractor). Integration tests run against a
+separate `invoice_test` database (each test in a rolled-back transaction)
+and on RabbitMQ queues with unique names, deleted after each test. Without
+Docker they are skipped locally; in CI (`REQUIRE_SERVICES=1`) they must run.
+See [ADR 0012](docs/adr/0012-test-strategy.md).
+
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, the
+full test suite with real services, a migration check, and builds the Docker
+image (published to `ghcr.io/dylanathouel/invoice-extractor` from main).

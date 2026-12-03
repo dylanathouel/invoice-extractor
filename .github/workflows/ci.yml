@@ -1,0 +1,128 @@
+# Continuous integration (ADR 0013).
+# Every push and pull request: lint + tests. Then the Docker image is built;
+# it is published to ghcr.io only for commits on main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: by default the jobs can only read the code.
+permissions:
+  contents: read
+
+# A new push on the same branch cancels the run still going for the old one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Third-party actions are pinned to a full commit SHA, not a tag: a tag can
+# be moved to malicious code, a SHA cannot. Dependabot keeps them updated.
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # later steps do not need the git token
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install dependencies (fails if uv.lock is out of date)
+        run: uv sync --locked
+      - name: Ruff lint
+        run: uv run ruff check .
+      - name: Ruff format
+        run: uv run ruff format --check .
+
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    # Throwaway Postgres and RabbitMQ containers for this job, on the same
+    # ports as docker-compose.yml, so the test defaults work unchanged.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: invoice
+          POSTGRES_PASSWORD: invoice # throwaway CI database, not a secret
+          POSTGRES_DB: invoice_test
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U invoice -d invoice_test"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+      rabbitmq:
+        image: rabbitmq:4
+        env:
+          RABBITMQ_DEFAULT_USER: invoice
+          RABBITMQ_DEFAULT_PASS: invoice
+        ports: ["5672:5672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # Integration tests FAIL instead of being skipped if a service is
+      # missing: green must mean "everything ran" (ADR 0012).
+      REQUIRE_SERVICES: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Tests with coverage (fails under 90%)
+        run: uv run pytest --cov
+      - name: Migrations match the models
+        # Fails if a model was changed without its Alembic migration.
+        env:
+          DATABASE_URL: postgresql+psycopg://invoice:invoice@localhost:5434/invoice_test
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+
+  image:
+    name: Docker image
+    needs: [lint, test] # never publish an image whose tests failed
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io with this job's own token
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # QEMU emulates arm64 on this x86 runner: one image for both Intel
+      # servers and ARM (Apple Silicon, AWS Graviton).
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GitHub Container Registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }} # temporary token, no secret to store
+      - name: Image tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          # sha-<short commit>: immutable, says exactly which code is inside.
+          # latest: moving pointer to the newest main build.
+          tags: |
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+      - name: Build (and publish on main)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Reuse layers from previous runs (GitHub Actions cache).
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

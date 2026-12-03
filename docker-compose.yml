@@ -1,4 +1,19 @@
-# Local development services. Start with: docker compose up -d --wait
+# Local development.
+#   Services only (run the app with uv):  docker compose up -d --wait
+#   Whole app in containers too:          docker compose --profile app up -d --build --wait
+
+# Shared by the three app containers (YAML anchor, reused with <<: *app).
+x-app: &app
+  build: .
+  image: invoice-extractor:local
+  profiles: ["app"]  # not started by a plain `docker compose up`
+  environment:
+    # Inside the compose network, services are reached by their name.
+    DATABASE_URL: postgresql+psycopg://invoice:invoice@db:5432/invoice
+    RABBITMQ_URL: amqp://invoice:invoice@rabbitmq:5672/%2F
+  volumes:
+    - storage:/app/storage  # API writes uploads, worker reads them
+
 services:
   db:
     image: postgres:17  # multi-arch image: runs natively on Apple Silicon (arm64)
@@ -39,6 +54,46 @@ services:
       timeout: 5s
       retries: 20
 
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "8001:8000"  # 8000 is often taken on a dev machine
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *app
+    command: ["invoice-extractor", "worker"]
+    # Only the worker gets the Anthropic key (least privilege, ADR 0009).
+    env_file:
+      - path: .env
+        required: false
+    # docker stop sends SIGTERM, waits this long, then SIGKILL: enough time
+    # to finish the current LLM call (graceful shutdown, ADR 0009).
+    stop_grace_period: 90s
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   pgdata:
   rabbitmqdata:
+  storage:

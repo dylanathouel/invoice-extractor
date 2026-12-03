@@ -1,0 +1,15 @@
+# Allowlist: ignore everything, then let in only what the image needs.
+# Safer than a blocklist: a new secret file (.env.prod, a real invoice...)
+# can never end up in an image by accident.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!alembic.ini
+!migrations/
+
+# Even inside allowed folders
+**/__pycache__
+**/*.pyc
+**/.DS_Store
