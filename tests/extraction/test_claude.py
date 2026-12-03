@@ -9,6 +9,7 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
+from invoice_extractor.config import Settings
 from invoice_extractor.domain.models import DocumentType, ExtractedDocument
 from invoice_extractor.extraction.base import ExtractionError, InvalidOutputError
 from invoice_extractor.extraction.claude import (
@@ -16,6 +17,7 @@ from invoice_extractor.extraction.claude import (
     ClaudeExtractor,
     _document_block,
     _parse_response,
+    create_claude_extractor,
 )
 
 # --- Fakes -------------------------------------------------------------------
@@ -179,3 +181,19 @@ def test_temporary_api_errors_are_not_hidden(tmp_path):
 
     with pytest.raises(anthropic.RateLimitError):
         extractor.extract(path)
+
+
+# --- create_claude_extractor -------------------------------------------------
+
+
+def test_extractor_needs_an_api_key():
+    with pytest.raises(ExtractionError, match="ANTHROPIC_API_KEY"):
+        create_claude_extractor(Settings(_env_file=None, anthropic_api_key=None))
+
+
+def test_extractor_uses_the_configured_model():
+    settings = Settings(
+        _env_file=None, anthropic_api_key="test-key", extraction_model="m"
+    )
+
+    assert create_claude_extractor(settings).model == "m"

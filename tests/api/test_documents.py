@@ -220,3 +220,31 @@ def test_list_shows_only_the_tenant_documents(client, acme, beta):
 @pytest.mark.parametrize("query", ["limit=0", "limit=101", "offset=-1"])
 def test_list_pagination_is_bounded(client, acme, query):
     assert client.get(f"/documents?{query}", headers=acme).status_code == 422
+
+
+def test_simultaneous_identical_uploads_make_one_document(
+    client, acme, queue, monkeypatch, tmp_path
+):
+    """The race the unique index protects against (ADR 0011).
+
+    Two identical uploads at the same moment both pass the duplicate check
+    before either commits. Simulated here: the check is "blind" once.
+    """
+    file = png(b"same bytes")
+    first = upload(client, acme, file).json()
+    real_check = repository.find_active_duplicate
+    calls = []
+
+    def blind_once(*args):
+        calls.append(args)
+        return None if len(calls) == 1 else real_check(*args)
+
+    monkeypatch.setattr(repository, "find_active_duplicate", blind_once)
+
+    second = upload(client, acme, file)
+
+    assert second.status_code == 200
+    assert second.json()["id"] == first["id"]
+    assert len(queue.published) == 1
+    # The losing request's file was deleted: one file on disk, not two.
+    assert len(list((tmp_path / "storage").rglob("*.png"))) == 1

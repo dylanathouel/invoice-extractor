@@ -172,6 +172,8 @@ def test_missing_allocation_number_is_reported(valid_payload):
         ({"currency": "USD"}, "threshold is in ILS, no exchange rate in v1"),
         ({"issue_date": "2024-05-04"}, "the day before the reform"),
         ({"issue_date": "2026-06-01", "subtotal": "5000.00"}, "at the new 5000"),
+        ({"subtotal": None}, "unknown amount: reported as a missing field instead"),
+        ({"issue_date": None}, "unknown date: no threshold can be chosen"),
     ],
 )
 def test_allocation_number_not_required(valid_payload, change, reason):

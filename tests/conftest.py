@@ -2,6 +2,14 @@
 
 pytest loads this file automatically before the tests of this folder and
 its sub-folders. A test gets a fixture by naming it as a parameter.
+
+Test strategy (ADR 0012):
+- unit tests: pure Python, no service, milliseconds;
+- integration tests: real Postgres and/or RabbitMQ. They are marked
+  `integration` automatically (see pytest_collection_modifyitems), so
+  `pytest -m "not integration"` runs only the fast ones.
+Without the services, integration tests are SKIPPED locally, but FAIL when
+REQUIRE_SERVICES=1 (set in CI): a green CI must mean "everything ran".
 """
 
 import os
@@ -30,6 +38,26 @@ TEST_DATABASE_URL = os.environ.get(
 TEST_RABBITMQ_URL = os.environ.get(
     "TEST_RABBITMQ_URL", "amqp://invoice:invoice@localhost:5672/%2F"
 )
+REQUIRE_SERVICES = os.environ.get("REQUIRE_SERVICES") == "1"
+
+# A test that uses one of these fixtures (even indirectly) needs a service.
+SERVICE_FIXTURES = {"db_engine", "rabbitmq_parameters"}
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Mark every test that needs Postgres or RabbitMQ as `integration`."""
+    for item in items:
+        # fixturenames lists ALL fixtures the test needs, direct or not:
+        # db_session -> session_factory -> db_connection -> db_engine.
+        if SERVICE_FIXTURES & set(getattr(item, "fixturenames", ())):
+            item.add_marker(pytest.mark.integration)
+
+
+def service_unavailable(message: str) -> None:
+    """Skip the test locally; fail it in CI, where services must be there."""
+    if REQUIRE_SERVICES:
+        pytest.fail(f"{message} (REQUIRE_SERVICES=1)")
+    pytest.skip(message)
 
 
 @pytest.fixture
@@ -110,7 +138,7 @@ def db_engine() -> Iterator[Engine]:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
     except OperationalError:
-        pytest.skip("Postgres is not running: docker compose up -d db")
+        service_unavailable("Postgres is not running: docker compose up -d db")
 
     config = Config(str(ROOT / "alembic.ini"))
     config.set_main_option("sqlalchemy.url", TEST_DATABASE_URL)
@@ -164,7 +192,7 @@ def rabbitmq_parameters() -> pika.URLParameters:
     try:
         pika.BlockingConnection(parameters).close()
     except pika.exceptions.AMQPError:
-        pytest.skip("RabbitMQ is not running: docker compose up -d rabbitmq")
+        service_unavailable("RabbitMQ is not running: docker compose up -d rabbitmq")
     return parameters
 
 

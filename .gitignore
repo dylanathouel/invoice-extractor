@@ -19,6 +19,8 @@ storage/
 
 # Tool caches
 .pytest_cache/
+.coverage
+htmlcov/
 .ruff_cache/
 
 # macOS

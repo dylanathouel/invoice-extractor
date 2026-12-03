@@ -17,7 +17,7 @@ from pathlib import Path
 import pika
 from sqlalchemy.exc import IntegrityError
 
-from invoice_extractor.config import Settings, get_settings
+from invoice_extractor.config import get_settings
 from invoice_extractor.db.repository import create_tenant
 from invoice_extractor.db.session import create_session_factory
 from invoice_extractor.domain.validation import validate_business
@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 def _extract(args: argparse.Namespace) -> int:
-    extractor = create_claude_extractor(Settings())
+    extractor = create_claude_extractor(get_settings())
     try:
         document = extractor.extract(Path(args.path))
     except ExtractionError as exc:

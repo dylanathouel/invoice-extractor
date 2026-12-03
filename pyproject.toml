@@ -29,12 +29,28 @@ build-backend = "uv_build"
 dev = [
     "pillow>=13.0.0",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.3",
 ]
 
 [tool.pytest.ini_options]
+# -ra: list skipped/failed tests at the end, with the reason.
+# --strict-markers: a typo in a marker name is an error, not a silent no-op.
+addopts = ["-ra", "--strict-markers"]
+markers = [
+    "integration: needs Postgres and/or RabbitMQ (docker compose up -d --wait)",
+]
 filterwarnings = [
     # pika 1.5 deprecates BlockingConnection (removed in pika 2.0, pinned
     # out in dependencies). Kept on purpose, see ADR 0009.
     "ignore:BlockingConnection is deprecated:DeprecationWarning",
 ]
+
+[tool.coverage.run]
+source = ["invoice_extractor"]
+branch = true  # also check that both sides of each `if` are tested
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90

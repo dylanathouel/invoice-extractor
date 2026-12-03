@@ -133,3 +133,21 @@ def test_stop_ends_an_idle_worker(worker):
     thread.join(5)
 
     assert not thread.is_alive()
+
+
+def test_message_still_dead_lettered_when_marking_failed_is_impossible(
+    worker, job, publish, broker, topology
+):
+    """Database down too: the message must not be lost, the DLQ keeps it."""
+    job.failures = 100
+
+    def broken_give_up(document_id, reason):
+        raise ConnectionError("database down")
+
+    job.give_up = broken_give_up
+    worker._give_up = broken_give_up
+    publish(uuid.uuid4())
+
+    run_worker(worker, max_messages=topology.max_retries + 1)
+
+    assert broker.count(topology.dead_letter_queue) == 1
