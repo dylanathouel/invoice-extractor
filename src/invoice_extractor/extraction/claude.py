@@ -23,11 +23,11 @@ class ClaudeExtractor:
         # The client is passed in (dependency injection), not created here:
         # tests can pass a fake client and never call the real API.
         self._client = client
-        self._model = model
+        self.model = model
 
     def extract(self, path: Path) -> ExtractedDocument:
         response = self._client.beta.messages.create(
-            model=self._model,
+            model=self.model,
             max_tokens=16000,
             system=SYSTEM_PROMPT,
             messages=[

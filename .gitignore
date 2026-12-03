@@ -14,6 +14,8 @@ wheels/
 
 # Real documents (never commit)
 data/
+# Uploaded files (local storage, ADR 0008)
+storage/
 
 # Tool caches
 .pytest_cache/

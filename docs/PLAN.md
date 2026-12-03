@@ -30,7 +30,12 @@ Tick `[x]` when a step is done. Add short notes (date, ADR link) when useful.
   - [x] First Alembic migration
   - [x] Repository with tenant filter + hashed API keys ([ADR 0007](adr/0007-multi-tenant-isolation.md))
   - [x] Repository tests on a real Postgres (rolled-back transaction per test)
-- [ ] (d) FastAPI endpoints + file storage
+- [x] (d) FastAPI endpoints + file storage ([ADR 0008](adr/0008-async-upload-api-and-file-storage.md))
+  - [x] `FileStorage` protocol + `LocalFileStorage`
+  - [x] `process_document` job (pending -> processing -> completed / needs_review / failed)
+  - [x] `POST /documents` (202), `GET /documents/{id}`, `GET /documents`, `GET /health`, API key auth
+  - [x] CLI `create-tenant`
+  - [x] API tests (dependency overrides, tenant isolation) + real end-to-end run
 
 ## Phase 2 — Async
 - [ ] Split API and worker

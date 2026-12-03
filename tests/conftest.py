@@ -15,6 +15,9 @@ from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
+from invoice_extractor.domain.models import ExtractedDocument
+from invoice_extractor.storage import LocalFileStorage
+
 ROOT = Path(__file__).resolve().parent.parent
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
@@ -46,6 +49,42 @@ def valid_payload() -> dict:
         "allocation_number": "123456789",  # required: subtotal above threshold
         "payment_method": "bank_transfer",
     }
+
+
+@pytest.fixture
+def extracted_document(valid_payload) -> ExtractedDocument:
+    return ExtractedDocument.model_validate(valid_payload)
+
+
+class FakeExtractor:
+    """Implements the Extractor protocol without calling any LLM.
+
+    Returns `result`, or raises `error` if set. Records the paths it was given.
+    """
+
+    model = "fake-model"
+
+    def __init__(self, result: ExtractedDocument) -> None:
+        self.result = result
+        self.error: Exception | None = None
+        self.calls: list[Path] = []
+
+    def extract(self, path: Path) -> ExtractedDocument:
+        self.calls.append(path)
+        if self.error is not None:
+            raise self.error
+        return self.result
+
+
+@pytest.fixture
+def fake_extractor(extracted_document) -> FakeExtractor:
+    return FakeExtractor(extracted_document)
+
+
+@pytest.fixture
+def storage(tmp_path) -> LocalFileStorage:
+    """File storage in a temporary folder, deleted by pytest after the test."""
+    return LocalFileStorage(tmp_path / "storage")
 
 
 # --- Database fixtures -------------------------------------------------------

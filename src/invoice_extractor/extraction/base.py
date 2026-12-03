@@ -28,4 +28,8 @@ class ExtractionError(Exception):
 class Extractor(Protocol):
     """Anything that can turn a document file into an ExtractedDocument."""
 
+    # Which model produced the result: stored with each document, and needed
+    # to compare models in phase 4.
+    model: str
+
     def extract(self, path: Path) -> ExtractedDocument: ...
