@@ -10,10 +10,10 @@ with an LLM, asynchronously, with multi-tenant isolation. The project includes
 a public benchmark measuring the field-level accuracy of several LLMs on
 Hebrew documents.
 
-**Status:** phases 1-4 done: HTTP API, RabbitMQ queue and worker (retries,
+**Status:** phases 1-5 done: HTTP API, RabbitMQ queue and worker (retries,
 dead-letter queue, idempotency), LLM extraction, PostgreSQL, multi-tenant
 API keys, CI (lint, tests, Docker images), evaluation harness and model
-benchmark. See
+benchmark, a review agent for uncertain documents, an MCP server. See
 [docs/PLAN.md](docs/PLAN.md) for the roadmap and [docs/adr/](docs/adr/) for
 architecture decisions.
 
@@ -33,6 +33,21 @@ documents (clean, scanned, till receipts, traps). Full tables:
 uv run invoice-extractor eval run --model claude-haiku-5-5 --max-cost 1   # paid
 uv run invoice-extractor eval compare eval/baselines/claude-haiku-5-5.json eval/runs/<run>.json
 ```
+
+## Use it from an AI assistant (MCP)
+`invoice-extractor mcp` is an MCP server: Claude Desktop, Claude Code or an
+IDE can upload documents and read the results with your tenant API key
+([ADR 0016](docs/adr/0016-mcp-server.md)). With Claude Code:
+
+```bash
+claude mcp add invoice-extractor \
+  -e INVOICE_API_KEY=<your key> -e INVOICE_API_URL=http://127.0.0.1:8000 \
+  -e INVOICE_MCP_ROOT=$PWD/samples \
+  -- uv run --directory $PWD invoice-extractor mcp
+```
+
+Then ask: *"Upload tax_invoice_with_issues.png and tell me what is wrong."*
+Uploads are limited to `INVOICE_MCP_ROOT`.
 
 ## Stack
 Python (uv), FastAPI, Pydantic, PostgreSQL, SQLAlchemy, Alembic, Docker,
@@ -54,10 +69,16 @@ uv run invoice-extractor worker                     # worker: runs the extractio
 ```
 
 ```
-client --POST--> API --message--> RabbitMQ --> worker --> Claude
-   ^              |                               |
+client --POST--> API --message--> RabbitMQ --> worker --> Claude (extraction)
+   ^              |                               |   \-> review agent if issues
    +--GET poll----+------------ PostgreSQL <------+
 ```
+
+A document with business issues (`needs_review`) goes to the review agent
+([ADR 0015](docs/adr/0015-review-agent.md)): an LLM with tools re-reads it,
+fixes misread values (then the document is `completed`) or explains the
+real problems for a human. `uv run invoice-extractor review --pending`
+reviews the ones it missed.
 
 RabbitMQ management UI: http://localhost:15672 (invoice / invoice).
 Failed messages end in `documents.extract.dlq`; once the cause is fixed:

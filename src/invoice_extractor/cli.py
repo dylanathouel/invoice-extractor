@@ -5,6 +5,7 @@ uv run invoice-extractor create-tenant "Acme Ltd"
 uv run invoice-extractor worker
 uv run invoice-extractor dlq-replay
 uv run invoice-extractor review --pending
+uv run invoice-extractor mcp   (MCP server over stdio, see mcp_server.py)
 uv run invoice-extractor eval run --model claude-haiku-5-5   (see evaluation/cli.py)
 """
 
@@ -143,6 +144,14 @@ def _review(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
+def _mcp(_args: argparse.Namespace) -> int:
+    # Imported here: only this command needs the MCP SDK.
+    from invoice_extractor.mcp_server import run_stdio
+
+    run_stdio()
+    return 0
+
+
 def main() -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -189,6 +198,11 @@ def main() -> None:
     )
     review.add_argument("--limit", type=int, default=20)
     review.set_defaults(handler=_review)
+
+    mcp = commands.add_parser(
+        "mcp", help="MCP server over stdio, for AI assistants (needs INVOICE_API_KEY)"
+    )
+    mcp.set_defaults(handler=_mcp)
 
     eval_cli.add_commands(commands)
 

@@ -62,8 +62,10 @@ Tick `[x]` when a step is done. Add short notes (date, ADR link) when useful.
 - [x] Error analysis (`eval/ANALYSIS.md`); hard cases added after a ceiling effect
 
 ## Phase 5 — Agent and MCP
-- [ ] Agent for uncertain cases
-- [ ] MCP server
+- [x] Review agent for needs_review documents: tools, own loop, "agent proposes, rules decide" ([ADR 0015](adr/0015-review-agent.md))
+- [x] `documents.review` audit trail (migration), API field, `review --pending`
+- [x] Agent evaluation: 10 scenarios (`eval review`, Opus and Haiku 10/10)
+- [x] MCP server: thin client of the API, 4 tools, upload folder restriction ([ADR 0016](adr/0016-mcp-server.md))
 
 ## Phase 6 — Observability
 - [ ] Structured logs
