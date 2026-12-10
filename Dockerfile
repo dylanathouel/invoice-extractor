@@ -5,7 +5,7 @@
 #   migrations:     alembic upgrade head
 
 # ---- Stage 1: build the virtual environment ---------------------------------
-FROM python:3.12-slim AS builder
+FROM python:3.13-slim AS builder
 
 # uv, copied from its official image (pinned version, no curl | sh).
 COPY --from=ghcr.io/astral-sh/uv:0.11.19 /uv /bin/uv
@@ -33,7 +33,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ---- Stage 2: runtime --------------------------------------------------------
 # Same base image (the venv points to its Python), but no uv, no build cache,
 # no source tree, no dev dependencies: smaller and less to attack.
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 # Never run as root: a bug in the app must not own the container.
 RUN useradd --create-home --uid 1000 app
